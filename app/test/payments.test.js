@@ -151,3 +151,12 @@ test('a gig stage is funded only by a verified payment of its price', async () =
   assert.equal((await q('SELECT status FROM gig_stages').first()).status, 'funded');
   assert.equal(refunds().length, 0);
 });
+
+test('an AI pass starts only after its $5 is verified', async () => {
+  await t.env.DB.prepare("INSERT INTO premium_passes (id, user_id, status, price_cents, created_at) VALUES ('pre-1', 'u', 'awaiting_payment', 500, 1)").run();
+  txs.set('500', { id: 500, tx_ref: 'pre-1.abc', status: 'successful', currency: 'USD', amount: 5 });
+  await hook(500);
+  await hook(500);
+  assert.equal((await q('SELECT status FROM premium_passes').first()).status, 'active');
+  assert.equal(refunds().length, 0);
+});

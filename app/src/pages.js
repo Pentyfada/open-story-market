@@ -119,6 +119,7 @@ export const accountPage = (user) => html`
 <p class="card"><a href="/readers">Vetted readers</a></p>
 <p class="card"><a href="/orders">My report orders</a></p>
 <p class="card"><a href="/gigs">Writer gigs</a></p>
+${user.roles.includes('writer') ? html`<p class="card"><a href="/polish">AI feedback on your work</a></p>` : ''}
 <p class="card"><a href="/reader">Read scripts for pay</a></p>
 ${user.roles.filter((r) => r !== 'viewer').map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}
 ${ROLE_CHOICES.filter(([id]) => !user.roles.includes(id)).map(([id, label, note]) => html`<form method="post" action="/account/roles" class="card">

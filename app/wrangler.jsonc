@@ -20,6 +20,8 @@
     // "simulated" takes no money: testing only, never on the live site.
     // Also set FLW_SECRET_KEY, FLW_SECRET_HASH and PAYOUT_KEY with "wrangler secret put".
     "PAYMENTS": "",
+    // AI feedback opens when ANTHROPIC_API_KEY is set with "wrangler secret put". This caps checks a day, all users together.
+    "AI_DAILY_LIMIT": "300",
     // Video meetings. RTK_PRESET is a preset name from your RealtimeKit app.
     "CF_ACCOUNT_ID": "", "RTK_APP_ID": "", "RTK_PRESET": "group_call_participant",
     "MAIL_FROM": "Open Story Market <signin@your-domain>" }

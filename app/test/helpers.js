@@ -3,7 +3,7 @@ import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.js';
 
 export const ORIGIN = 'http://localhost';
-const TABLES = ['gig_stages', 'gig_signatures', 'gig_declines', 'gigs', 'gig_profiles', 'refunds', 'payout_accounts', 'orders', 'reader_agreements', 'readers', 'outbox', 'story_updates', 'follows', 'votes', 'winners', 'search_counts', 'bookings', 'call_participants', 'call_rooms', 'messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
+const TABLES = ['ai_checks', 'premium_passes', 'gig_stages', 'gig_signatures', 'gig_declines', 'gigs', 'gig_profiles', 'refunds', 'payout_accounts', 'orders', 'reader_agreements', 'readers', 'outbox', 'story_updates', 'follows', 'votes', 'winners', 'search_counts', 'bookings', 'call_participants', 'call_rooms', 'messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
 
 export async function setup() {
   const proxy = await getPlatformProxy({ persist: false });

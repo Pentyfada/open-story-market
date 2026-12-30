@@ -41,7 +41,7 @@ export async function owed(env) {
 }
 
 export const failedRefunds = async (db) => (await db.prepare(
-  "SELECT f.*, COALESCE(o.title, 'Writer gig') AS title FROM refunds f LEFT JOIN orders o ON o.id = f.order_id WHERE f.status IN ('failed','sending') ORDER BY f.at LIMIT 100"
+  "SELECT f.*, COALESCE(o.title, CASE WHEN f.order_id LIKE 'pre-%' THEN 'AI pass' ELSE 'Writer gig' END) AS title FROM refunds f LEFT JOIN orders o ON o.id = f.order_id WHERE f.status IN ('failed','sending') ORDER BY f.at LIMIT 100"
 ).all()).results;
 
 /** Staff record what they did in Flutterwave. Returns an error message, or null. */

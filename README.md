@@ -3,7 +3,7 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 to 5, parts 1 to 3 of stage 6, and writer gigs parts 1 and 2, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+Stages 1 to 5, parts 1 to 3 of stage 6, writer gigs parts 1 and 2, and AI feedback, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
 story editor, locked script upload, publishing, story pages, Discover, teaser videos,
 buyer verification with staff review, two-factor sign-in for admin, access requests, NDA signing, a watermarked view-only script viewer
 view logs, live chat, all seven deal stages, email notices and reminders, meeting booking and video rooms, following, the monthly Most Wanted contest, early supporter badges,
@@ -125,3 +125,10 @@ A lawyer should check holding reader money between payment and payout.
 - The writing agreement (`app/src/gig-agreement.js`) is a placeholder with the main terms still to be drafted by a lawyer.
 - California: both sides confirm they are not there, and requests Cloudflare places in California are refused. Neither is proof. A lawyer should confirm this is enough.
 - The fee is refunded automatically when no writer matches. If the client cancels after paying, staff decide under `/admin`.
+
+## AI feedback
+
+- `wrangler secret put ANTHROPIC_API_KEY` switches it on. Model: `claude-haiku-5-5` (`app/src/ai.js`). Set a monthly spend limit in the Anthropic console too.
+- Free once per account: 1 script check and 3 small ones. A pass is $5 for 30 days: 10 and 50. No auto-renewal. Limits are in `app/src/premium.js`.
+- PDF text only is sent; scanned PDFs cannot be checked. Not yet tried against the real AI: read some feedback on sample scripts, and check it does not rewrite lines.
+- Terms and privacy wording must say that text is sent to Anthropic when the writer asks.

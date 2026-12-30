@@ -13,7 +13,8 @@
     "@cloudflare/realtimekit-ui": "^2.2.0",
     "hono": "^5.0.6",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "unpdf": "^3.1.1"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"
