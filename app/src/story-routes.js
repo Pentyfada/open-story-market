@@ -1,5 +1,6 @@
 import { bodyLimit } from 'hono/body-limit';
 import * as stories from './stories.js';
+import { forStory } from './deals.js';
 import * as views from './story-pages.js';
 import { message } from './pages.js';
 
@@ -10,8 +11,10 @@ export function storyRoutes(app, render) {
 
   const storyResponse = async (c, story, extra = {}, status = 200) => {
     const user = c.get('user');
-    const view = stories.visibleStory(story, user, await stories.isVerifiedBuyer(c.env.DB, user));
+    const buyer = await stories.isVerifiedBuyer(c.env.DB, user);
+    const view = stories.visibleStory(story, user, buyer);
     if (!view) return notFound(c);
+    if (buyer && !view.owner) extra = { ...extra, access: { deal: await forStory(c.env.DB, story.id, user.id) } };
     return render(c, view.title, views.storyPage(view, { script: view.owner && story.script_key, ...extra }), {}, status);
   };
 

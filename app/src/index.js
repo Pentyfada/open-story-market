@@ -3,6 +3,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import * as auth from './auth.js';
 import * as pages from './pages.js';
 import { sendSignInLink } from './mail.js';
+import { dealRoutes } from './deal-routes.js';
 import { storyRoutes } from './story-routes.js';
 import { verificationRoutes } from './verification-routes.js';
 import { listOwn } from './stories.js';
@@ -23,7 +24,7 @@ app.use('*', async (c, next) => {
   c.set('user', await auth.userForSession(c.env.DB, getCookie(c, COOKIE)));
   await next();
   c.header('Content-Security-Policy',
-    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self' https://verify.didit.me; frame-ancestors 'none'; base-uri 'none'");
+    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://challenges.cloudflare.com; worker-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self' https://verify.didit.me; frame-ancestors 'none'; base-uri 'none'");
   c.header('X-Content-Type-Options', 'nosniff');
   // Must not be 'no-referrer': browsers then send 'Origin: null' on our own forms, which the check above refuses.
   c.header('Referrer-Policy', 'same-origin');
@@ -97,6 +98,7 @@ app.get('/account', (c) => {
 });
 
 storyRoutes(app, render);
+dealRoutes(app, render);
 verificationRoutes(app, render, { cookieName: COOKIE, isLocal });
 
 for (const role of ['writer', 'viewer']) {

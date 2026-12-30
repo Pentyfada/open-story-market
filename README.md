@@ -3,9 +3,10 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 to 3 of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+Stages 1 to 3, and the first part of stage 4, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
 story editor, locked script upload, publishing, story pages, Discover, teaser videos,
-buyer verification with staff review, and two-factor sign-in for admin.
+buyer verification with staff review, two-factor sign-in for admin, access requests, NDA signing, a watermarked view-only script viewer
+and view logs.
 
 ## Run on your own computer
     cd app
@@ -58,3 +59,11 @@ Sign up first, then:
 5. If Cloudflare's firewall blocks the webhook, allow Didit's address (see their webhook page).
 
 Never put these keys in the code or in a chat.
+
+## Deal room: before real users
+
+- The NDA in `app/src/nda.js` is a placeholder. A lawyer must replace it and change the version.
+- View-only deters copying but cannot stop it: readers can take screenshots, and a skilled user can save the watermarked file.
+- Only PDF scripts can be read in a deal room. Word files are stored but not shown.
+- Watermarking a large script needs more processing time than the free Workers plan allows. Use the paid plan.
+- No emails yet tell people about new requests or answers. They come with reminders.

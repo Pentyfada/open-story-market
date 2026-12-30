@@ -52,7 +52,13 @@ const ownerTools = (s, script, error) => html`
     <form method="post" action="/writer/stories/${s.id}/delete"><button class="plain">Yes, delete it and its script for good</button></form></details>
 </div>`;
 
-export const storyPage = (s, { script, error } = {}) => html`
+const accessSection = (s, { deal }) => deal
+  ? html`<a class="btn" href="/deals/${deal.id}">Open deal room</a>`
+  : html`<form method="post" action="/stories/${s.id}/request">
+  <label>Message to the writer (optional)<textarea name="message" rows="3" maxlength="500"></textarea></label>
+  <button>Request access</button></form>`;
+
+export const storyPage = (s, { script, error, access } = {}) => html`
 <p><a href="/discover">Back to Discover</a></p>
 ${s.owner ? ownerTools(s, script, error) : ''}
 ${s.teaser_provider ? html`<iframe class="teaser" src="${EMBED[s.teaser_provider](s.teaser_id)}" title="Teaser for ${s.title}" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>` : ''}
@@ -63,6 +69,7 @@ ${s.synopsis !== undefined
   ? html`<div class="card"><h2>Synopsis</h2><p class="pre">${s.synopsis || 'Not added yet.'}</p>
       ${s.budget ? html`<p><strong>Budget:</strong> ${s.budget}</p>` : ''}${s.team ? html`<p><strong>Team:</strong> ${s.team}</p>` : ''}</div>`
   : html`<div class="card"><strong>For verified buyers</strong><p class="note">Synopsis, budget estimate and team.</p></div>`}
+${access ? accessSection(s, access) : ''}
 <p class="note">The writer keeps all rights.</p>`;
 
 export const discover = (stories, filters, choices) => html`

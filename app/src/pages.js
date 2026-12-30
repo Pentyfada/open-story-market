@@ -7,7 +7,9 @@ main,header{max-width:480px;margin:0 auto;padding:14px 20px}
 header{display:flex;justify-content:space-between;align-items:center}
 h1{font:700 30px/1.1 'Space Grotesk',Inter,sans-serif;margin:8px 0 12px}
 a{color:#172333}
-.brand{font-weight:700;text-decoration:none}
+.brand{font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
+nav{white-space:nowrap}
+nav button.plain{padding:0}
 .by{display:inline-block;background:#172333;color:#70BED0;border-radius:6px;padding:2px 7px;font-size:11px}
 label.choice{display:flex;gap:10px;background:#fff;border:1.5px solid #DDDDD8;border-radius:12px;padding:12px;margin:8px 0}
 label.choice:has(:checked){border-color:#172333}
@@ -25,6 +27,9 @@ summary{min-height:44px;cursor:pointer}
 button.plain{width:auto;min-height:44px;margin:0;background:transparent;text-decoration:underline}
 .card{background:#fff;border-radius:14px;padding:14px;margin:12px 0}
 .note{color:#4A5068;font-size:14px}
+.sheet{background:#fff;margin:10px 0}
+.sheet canvas{display:block;width:100%;pointer-events:none;user-select:none}
+@media print{body{display:none}}
 `;
 
 export function layout(title, body, { user, turnstile } = {}) {
@@ -38,7 +43,8 @@ ${turnstile ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/a
 </head><body>
 <header>
   <div><a class="brand" href="/">Open Story Market</a><br><span class="by">by Orcupie Studios</span></div>
-  <nav style="display:flex;gap:14px;align-items:center"><a href="/discover">Discover</a>
+  <nav style="display:flex;gap:12px;align-items:center"><a href="/discover">Discover</a>
+  ${user?.roles.some((r) => r === 'writer' || r === 'buyer') ? html`<a href="/deals">Deals</a>` : ''}
   ${user
     ? html`<form method="post" action="/logout"><button class="plain">Sign out</button></form>`
     : html`<a href="/signin">Sign in</a>`}</nav>
