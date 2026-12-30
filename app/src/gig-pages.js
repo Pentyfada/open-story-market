@@ -4,7 +4,7 @@ import { payoutForm } from './reader-pages.js';
 import { current, completed } from './gig-stages.js';
 import { gigAgreement } from './gig-agreement.js';
 
-const usd = (cents) => `$${cents / 100}`;
+const usd = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
 const day = (s) => new Date(s * 1000).toISOString().slice(0, 10);
 const alert = (error) => (error ? html`<p class="card" role="alert">${error}</p>` : '');
 const STATUS = {
