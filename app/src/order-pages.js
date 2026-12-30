@@ -19,7 +19,7 @@ ${stories.length === 0 ? html`<p class="card">Add a story with a PDF script firs
 <form method="post" action="/orders">
   <input type="hidden" name="reader" value="${reader.slug}">
   <label>Story<select name="story" required>${stories.map((s) => html`<option value="${s.id}">${s.title}</option>`)}</select></label>
-  <fieldset><legend>Report type</legend>${Object.entries(TYPES).map(([key, t]) => html`<label class="tick"><input type="radio" name="type" value="${key}" required> ${t.name}, ${money(t.cents)}, ${t.days} days<br><span class="note">${t.covers}</span></label>`)}</fieldset>
+  <fieldset><legend>Report type</legend>${Object.entries(TYPES).map(([key, t]) => html`<label class="tick"><input type="radio" name="type" value="${key}" required> <span>${t.name}, ${money(t.cents)}, ${t.days} days<span class="note" style="display:block">${t.covers}</span></span></label>`)}</fieldset>
   <label class="tick"><input type="checkbox" name="opinion" value="yes" required> I accept that a report is an opinion. It promises no deal and gives no advantage on the platform.</label>
   <button>Continue to payment</button>
 </form>`}`;

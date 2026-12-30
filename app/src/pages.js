@@ -8,7 +8,7 @@ header{padding-bottom:0}
 h1{font:700 30px/1.1 'Space Grotesk',Inter,sans-serif;margin:8px 0 12px}
 a{color:#172333}
 .brand{font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
-nav{display:flex;gap:14px;align-items:center;white-space:nowrap;overflow-x:auto;min-height:44px;margin-top:4px}
+nav{display:flex;flex-wrap:wrap;gap:14px;align-items:center;white-space:nowrap;overflow-x:auto;min-height:44px;margin-top:4px}
 nav form{margin-left:auto}
 nav button.plain{padding:0}
 .by{display:inline-block;background:#172333;color:#70BED0;border-radius:6px;padding:2px 7px;font-size:11px}
