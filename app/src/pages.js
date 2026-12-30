@@ -1,0 +1,101 @@
+import { html, raw } from 'hono/html';
+
+const CSS = `
+*{box-sizing:border-box}
+body{margin:0;background:#F5F5F2;color:#172333;font:16px/1.5 Inter,system-ui,sans-serif}
+main,header{max-width:480px;margin:0 auto;padding:14px 20px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font:700 30px/1.1 'Space Grotesk',Inter,sans-serif;margin:8px 0 12px}
+a{color:#172333}
+.brand{font-weight:700;text-decoration:none}
+.by{display:inline-block;background:#172333;color:#70BED0;border-radius:6px;padding:2px 7px;font-size:11px}
+label.choice{display:flex;gap:10px;background:#fff;border:1.5px solid #DDDDD8;border-radius:12px;padding:12px;margin:8px 0}
+label.choice:has(:checked){border-color:#172333}
+label.tick{display:flex;gap:10px;margin:14px 0}
+input[type=email]{width:100%;height:48px;border:1.5px solid #8A90A6;border-radius:10px;padding:0 12px;font:inherit}
+button,.btn{display:block;width:100%;min-height:50px;border:0;border-radius:12px;background:#F2A900;color:#172333;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;margin-top:12px}
+button.plain{width:auto;min-height:44px;margin:0;background:transparent;text-decoration:underline}
+.card{background:#fff;border-radius:14px;padding:14px;margin:12px 0}
+.note{color:#4A5068;font-size:14px}
+`;
+
+export function layout(title, body, { user, turnstile } = {}) {
+  return html`<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · Open Story Market</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap">
+<style>${raw(CSS)}</style>
+${turnstile ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>') : ''}
+</head><body>
+<header>
+  <div><a class="brand" href="/">Open Story Market</a><br><span class="by">by Orcupie Studios</span></div>
+  ${user
+    ? html`<form method="post" action="/logout"><button class="plain">Sign out</button></form>`
+    : html`<a href="/signin">Sign in</a>`}
+</header>
+<main>${body}</main>
+</body></html>`;
+}
+
+const widget = (siteKey) => html`<div class="cf-turnstile" data-sitekey="${siteKey}"></div>`;
+
+const ROLE_CHOICES = [
+  ['writer', 'I write stories', 'Post stories and meet buyers'],
+  ['buyer', 'I make films or buy rights', 'Needs verification: ID, work email, proof of work'],
+  ['viewer', 'I want to watch and vote', 'Email check only'],
+];
+
+export const signupPage = (siteKey, error) => html`
+<h1>Join free. What brings you here?</h1>
+<p class="note">You can add more roles later.</p>
+${error ? html`<p class="card" role="alert">${error}</p>` : ''}
+<form method="post" action="/signup">
+  ${ROLE_CHOICES.map(([id, label, note], i) => html`
+  <label class="choice"><input type="radio" name="role" value="${id}" ${i === 0 ? 'checked' : ''}>
+    <span><strong>${label}</strong><br><span class="note">${note}</span></span></label>`)}
+  <label for="email">Email</label>
+  <input id="email" type="email" name="email" required maxlength="254" autocomplete="email">
+  <label class="tick"><input type="checkbox" name="adult" value="yes" required> I am 18 or older and accept the terms</label>
+  ${widget(siteKey)}
+  <button>Create my account</button>
+</form>`;
+
+export const signinPage = (siteKey, error) => html`
+<h1>Sign in</h1>
+<p class="note">We will email you a sign-in link.</p>
+${error ? html`<p class="card" role="alert">${error}</p>` : ''}
+<form method="post" action="/signin">
+  <label for="email">Email</label>
+  <input id="email" type="email" name="email" required maxlength="254" autocomplete="email">
+  ${widget(siteKey)}
+  <button>Email me a link</button>
+</form>
+<p>New here? <a href="/signup">Create an account</a></p>`;
+
+export const checkEmailPage = (devLink) => html`
+<h1>Check your email</h1>
+<p>If that address can sign in, a link is on its way. It works once, for 15 minutes.</p>
+${devLink ? html`<p class="card">Test mode: <a href="${devLink}">open your sign-in link</a></p>` : ''}`;
+
+export const confirmPage = (token) => html`
+<h1>Finish signing in</h1>
+<form method="post" action="/auth/verify">
+  <input type="hidden" name="token" value="${token}">
+  <button>Continue</button>
+</form>`;
+
+export const message = (title, text) => html`<h1>${title}</h1><p>${text}</p><p><a href="/">Back to home</a></p>`;
+
+export const accountPage = (user) => html`
+<h1>Your account</h1>
+<p class="note">${user.email}</p>
+${user.roles.map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}`;
+
+const AREAS = {
+  writer: ['My stories', 'Adding stories comes in the next stage.'],
+  buyer: ['Projects', 'Your account is not verified yet. Verification comes in stage 3.'],
+  viewer: ['Watch and vote', 'Voting opens with Most Wanted.'],
+  admin: ['Admin', 'Staff tools arrive with buyer verification.'],
+};
+export const areaPage = (role) => html`<h1>${AREAS[role][0]}</h1><p class="card">${AREAS[role][1]}</p><p><a href="/account">Your account</a></p>`;

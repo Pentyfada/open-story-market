@@ -1,0 +1,103 @@
+import { Hono } from 'hono';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import * as auth from './auth.js';
+import * as pages from './pages.js';
+import { sendSignInLink } from './mail.js';
+
+const COOKIE = 'osm_session';
+const app = new Hono();
+
+const isLocal = (url) => ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
+const render = (c, title, body, opts = {}, status = 200) =>
+  c.html(pages.layout(title, body, { user: c.get('user'), ...opts }), status);
+
+app.use('*', async (c, next) => {
+  // Refuse form posts sent from other websites.
+  if (c.req.method === 'POST' && c.req.header('origin') !== new URL(c.req.url).origin) {
+    return c.text('Request refused', 403);
+  }
+  c.set('user', await auth.userForSession(c.env.DB, getCookie(c, COOKIE)));
+  await next();
+  c.header('Content-Security-Policy',
+    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'no-referrer');
+  c.header('Cache-Control', 'no-store');
+});
+
+app.get('/', (c) => c.redirect(c.get('user') ? '/account' : '/signup'));
+
+const form = {
+  signup: (c, error, status) => render(c, 'Join', pages.signupPage(c.env.TURNSTILE_SITE_KEY, error), { turnstile: true }, status),
+  signin: (c, error, status) => render(c, 'Sign in', pages.signinPage(c.env.TURNSTILE_SITE_KEY, error), { turnstile: true }, status),
+};
+app.get('/signup', (c) => form.signup(c));
+app.get('/signin', (c) => form.signin(c));
+
+async function requestLink(c, kind) {
+  const body = await c.req.parseBody();
+  const email = auth.cleanEmail(body.email);
+  const role = kind === 'signup' ? body.role : null;
+  if (!email) return form[kind](c, 'Enter a valid email address.', 400);
+  if (kind === 'signup' && !['writer', 'buyer', 'viewer'].includes(role)) return form[kind](c, 'Choose a role.', 400);
+  if (kind === 'signup' && body.adult !== 'yes') return form[kind](c, 'You must be 18 or older.', 400);
+  if (!(await auth.passedBotCheck(c.env, body['cf-turnstile-response'], c.req.header('cf-connecting-ip')))) {
+    return form[kind](c, 'The bot check did not pass. Try again.', 400);
+  }
+
+  // The reply is the same whether or not the address has an account.
+  const known = await c.env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first();
+  let devLink;
+  if (kind === 'signup' || known) {
+    const token = await auth.createLoginToken(c.env.DB, email, role);
+    if (token) {
+      const link = `${new URL(c.req.url).origin}/auth/verify?token=${token}`;
+      if (c.env.DEV_SHOW_LINK === '1' && isLocal(c.req.url)) devLink = link;
+      else {
+        try { await sendSignInLink(c.env, email, link); }
+        catch (e) {
+          console.error(e.message);
+          return render(c, 'Problem', pages.message('We could not send the email', 'Please try again shortly.'), {}, 503);
+        }
+      }
+    }
+  }
+  return render(c, 'Check your email', pages.checkEmailPage(devLink));
+}
+app.post('/signup', (c) => requestLink(c, 'signup'));
+app.post('/signin', (c) => requestLink(c, 'signin'));
+
+// Opening the link only shows a button, so email scanners cannot use it up.
+app.get('/auth/verify', (c) => render(c, 'Finish signing in', pages.confirmPage(c.req.query('token') ?? '')));
+
+app.post('/auth/verify', async (c) => {
+  const { token } = await c.req.parseBody();
+  const session = token && (await auth.consumeLoginToken(c.env.DB, String(token)));
+  if (!session) return render(c, 'Link expired', pages.message('That link no longer works', 'Ask for a new one from the sign-in page.'), {}, 400);
+  setCookie(c, COOKIE, session, {
+    httpOnly: true, secure: !isLocal(c.req.url), sameSite: 'Lax', path: '/', maxAge: auth.SESSION_DAYS * 86400,
+  });
+  return c.redirect('/account', 303);
+});
+
+app.post('/logout', async (c) => {
+  await auth.endSession(c.env.DB, getCookie(c, COOKIE));
+  deleteCookie(c, COOKIE, { path: '/' });
+  return c.redirect('/signin', 303);
+});
+
+app.get('/account', (c) => {
+  const user = c.get('user');
+  return user ? render(c, 'Account', pages.accountPage(user)) : c.redirect('/signin');
+});
+
+for (const role of ['writer', 'buyer', 'viewer', 'admin']) {
+  app.get(`/${role}`, (c) => {
+    const user = c.get('user');
+    if (!user) return c.redirect('/signin');
+    if (!user.roles.includes(role)) return render(c, 'Not allowed', pages.message('This area is not for your account', 'Sign in with an account that has access.'), {}, 403);
+    return render(c, role, pages.areaPage(role));
+  });
+}
+
+export default app;
