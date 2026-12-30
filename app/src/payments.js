@@ -22,14 +22,14 @@ async function call(env, path, body) {
 }
 
 /** Returns the address of Flutterwave's own payment page. Card and bank details are only ever typed there. */
-export async function checkout(env, order, email, origin) {
+export async function checkout(env, order, email, origin, { back = `/orders/${order.id}/paid`, description = 'Reader report' } = {}) {
   const data = await call(env, '/payments', {
     tx_ref: `${order.id}.${crypto.randomUUID().slice(0, 8)}`,
     amount: order.price_cents / 100,
     currency: 'USD',
-    redirect_url: `${origin}/orders/${order.id}/paid`,
+    redirect_url: origin + back,
     customer: { email },
-    customizations: { title: 'Open Story Market', description: 'Reader report' },
+    customizations: { title: 'Open Story Market', description },
   });
   return data.link;
 }

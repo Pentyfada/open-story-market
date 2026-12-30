@@ -3,7 +3,7 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 to 5, and parts 1 to 3 of stage 6, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+Stages 1 to 5, parts 1 to 3 of stage 6, and writer gigs part 1, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
 story editor, locked script upload, publishing, story pages, Discover, teaser videos,
 buyer verification with staff review, two-factor sign-in for admin, access requests, NDA signing, a watermarked view-only script viewer
 view logs, live chat, all seven deal stages, email notices and reminders, meeting booking and video rooms, following, the monthly Most Wanted contest, early supporter badges,
@@ -115,3 +115,10 @@ Ask Flutterwave before going live: that your account can collect US dollars, and
 Automatic payouts are not built: Flutterwave only accepts transfer requests from fixed, whitelisted IP addresses, which Workers do not have by default. It would need a small relay with a fixed address.
 
 A lawyer should check holding reader money between payment and payout.
+
+## Writer gigs (part 1)
+
+- Brief, $10 commitment fee, automatic top three, accept or decline, and both signatures. Staged payments, delivery, margin, disputes and gig ratings are part 2, so gigs stay closed when `PAYMENTS` is `live`.
+- The writing agreement (`app/src/gig-agreement.js`) is a placeholder with the main terms still to be drafted by a lawyer.
+- California: both sides confirm they are not there, and requests Cloudflare places in California are refused. Neither is proof. A lawyer should confirm this is enough.
+- The fee is refunded automatically when no writer matches. If the client cancels after paying, staff decide under `/admin`.

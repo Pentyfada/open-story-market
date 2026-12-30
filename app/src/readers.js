@@ -7,7 +7,7 @@ export const get = (db, userId) => db.prepare('SELECT * FROM readers WHERE user_
 export const canApply = (reader) => !reader || reader.status === 'declined';
 
 // Public profiles must not be a way to take clients off the platform.
-const CONTACT = /(@|https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|ng|uk|me)\b|(\d[\s().+-]*){7,})/i;
+export const CONTACT = /(@|https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|ng|uk|me)\b|(\d[\s().+-]*){7,})/i;
 
 /** Returns { values } or { error }. */
 export function readApplication(body) {

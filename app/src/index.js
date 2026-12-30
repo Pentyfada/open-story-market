@@ -6,6 +6,7 @@ import { sendSignInLink } from './mail.js';
 import { audienceRoutes } from './audience-routes.js';
 import { myStoriesBackedOrFollowed, interest } from './audience.js';
 import { backedPage } from './audience-pages.js';
+import { gigRoutes } from './gig-routes.js';
 import { orderRoutes } from './order-routes.js';
 import { readerRoutes } from './reader-routes.js';
 import { dealRoutes } from './deal-routes.js';
@@ -117,6 +118,7 @@ storyRoutes(app, render);
 audienceRoutes(app, render);
 readerRoutes(app, render);
 orderRoutes(app, render);
+gigRoutes(app, render);
 dealRoutes(app, render);
 verificationRoutes(app, render, { cookieName: COOKIE, isLocal });
 

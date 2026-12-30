@@ -118,5 +118,6 @@ export const accountPage = (user) => html`
 <p class="card"><a href="/insights">What is wanted, by genre</a></p>
 <p class="card"><a href="/readers">Vetted readers</a></p>
 <p class="card"><a href="/orders">My report orders</a></p>
+<p class="card"><a href="/gigs">Writer gigs</a></p>
 <p class="card"><a href="/reader">Read scripts for pay</a></p>
 ${user.roles.filter((r) => r !== 'viewer').map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}`;

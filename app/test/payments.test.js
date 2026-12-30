@@ -125,3 +125,18 @@ test('readers need bank details, which are stored encrypted, and are owed only a
   assert.ok(await payouts.record(t.env, 'staff', 'paid_out', id, 'T-2'));
   assert.equal((await payouts.owed(t.env)).length, 0);
 });
+
+test('a gig fee paid through Flutterwave is verified, and refunded when nobody matches', async () => {
+  const { cookie } = await join(t, 'viewer', 'cleo@example.com');
+  const deadline = new Date(Date.now() + 30 * 86400e3).toISOString().slice(0, 10);
+  await t.post('/gigs', { format: 'Short film', genre: 'Drama', language: 'English', pitch: 'A map.', details: '', budget: '100', deadline, not_california: 'yes' }, { cookie });
+  const { id } = await q('SELECT id FROM gigs').first();
+  assert.match(await (await t.post(`/gigs/${id}/pay`, {}, { cookie })).text(), /checkout\.flutterwave\.com/);
+  assert.equal(calls[0].body.amount, 10);
+  assert.match(calls[0].body.redirect_url, new RegExp(`/gigs/${id}/paid$`));
+  txs.set('300', { id: 300, tx_ref: `${id}.abc`, status: 'successful', currency: 'USD', amount: 10 });
+  await hook(300);
+  await hook(300);
+  assert.equal((await q('SELECT status FROM gigs').first()).status, 'no_match');
+  assert.deepEqual(refunds().map((c) => c.path), ['/transactions/300/refund']);
+});

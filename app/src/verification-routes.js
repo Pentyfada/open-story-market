@@ -5,6 +5,8 @@ import { html } from 'hono/html';
 import * as audience from './audience.js';
 import * as orders from './orders.js';
 import { orderAdmin, moneyAdmin } from './order-pages.js';
+import * as gigs from './gigs.js';
+import { gigAdmin } from './gig-pages.js';
 import * as payouts from './payouts.js';
 import * as readers from './readers.js';
 import { readerAdmin } from './reader-pages.js';
@@ -152,7 +154,7 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
   });
 
   const adminView = async (c, error, status = 200) =>
-    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error, await audience.entered(c.env.DB), readerAdmin(await readers.forReview(c.env.DB)), html`${orderAdmin(await orders.forStaff(c.env.DB))}${moneyAdmin(await payouts.owed(c.env), await payouts.failedRefunds(c.env.DB))}`), {}, status);
+    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error, await audience.entered(c.env.DB), readerAdmin(await readers.forReview(c.env.DB)), html`${orderAdmin(await orders.forStaff(c.env.DB))}${moneyAdmin(await payouts.owed(c.env), await payouts.failedRefunds(c.env.DB))}${gigAdmin(await gigs.feesToDecide(c.env.DB))}`), {}, status);
 
   app.get('/admin', async (c) => ((await hasCode(c)) ? adminView(c) : mfaForm(c)));
   app.post('/admin/readers/:id', async (c) => {
@@ -174,6 +176,11 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
     if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
     const body = await c.req.parseBody();
     const error = await payouts.record(c.env, c.get('user').id, String(body.action), String(body.id ?? ''), String(body.ref ?? '').trim().slice(0, 100));
+    return error ? adminView(c, error, 400) : c.redirect('/admin', 303);
+  });
+  app.post('/admin/gigs/:id', async (c) => {
+    if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
+    const error = await gigs.decideFee(c.env, c.get('user').id, c.req.param('id'), String((await c.req.parseBody()).action));
     return error ? adminView(c, error, 400) : c.redirect('/admin', 303);
   });
   app.post('/admin/contest/:id', async (c) => {
