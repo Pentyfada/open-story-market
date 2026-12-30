@@ -133,6 +133,10 @@ A lawyer should check holding reader money between payment and payout.
 - PDF text only is sent; scanned PDFs cannot be checked. Not yet tried against the real AI: read some feedback on sample scripts, and check it does not rewrite lines.
 - Terms and privacy wording must say that text is sent to Anthropic when the writer asks.
 
+## Story analytics
+
+- `/writer/stories/:id/numbers`, for writers with an active pass. Counts only, no names.
+
 ## Launch safety
 
 - `/terms` and `/privacy` are drafts for a lawyer (`app/src/legal-pages.js`). Set `CONTACT_EMAIL`.

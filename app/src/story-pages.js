@@ -48,7 +48,7 @@ const ownerTools = (s, script, error) => html`
   <strong>${s.published_at ? 'Published' : 'Draft: only you can see this'}</strong>
   ${s.takenDown ? html`<p role="alert">This story was taken down. Check your email for the reason.</p>` : ''}
   ${error ? html`<p role="alert">${error}</p>` : ''}
-  <p><a href="/writer/stories/${s.id}/edit">Edit</a>${script ? html` · <a href="/writer/stories/${s.id}/script">Download my script</a>` : ''}</p>
+  <p><a href="/writer/stories/${s.id}/edit">Edit</a> · <a href="/writer/stories/${s.id}/numbers">Numbers</a>${script ? html` · <a href="/writer/stories/${s.id}/script">Download my script</a>` : ''}</p>
   ${s.published_at
     ? html`<form method="post" action="/writer/stories/${s.id}/unpublish"><button class="plain">Unpublish</button></form>`
     : html`<form method="post" action="/writer/stories/${s.id}/publish">

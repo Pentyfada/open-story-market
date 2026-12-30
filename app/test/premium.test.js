@@ -81,3 +81,12 @@ test('a daily cap limits the bill', async () => {
   assert.equal((await check(cookie, 'logline')).status, 400);
   assert.equal(sent.length, 1);
 });
+
+test('story numbers need a pass and the owner', async () => {
+  const cookie = await writer();
+  const path = '/writer/stories/s-ada@example.com/numbers';
+  assert.match(await (await t.get(path, cookie)).text(), /premium pass/);
+  await t.post('/polish/buy', {}, { cookie });
+  assert.match(await (await t.get(path, cookie)).text(), /Followers/);
+  assert.equal((await t.get(path, await writer('eve@example.com'))).status, 404);
+});

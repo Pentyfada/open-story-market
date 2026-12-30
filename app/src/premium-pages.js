@@ -19,7 +19,7 @@ ${stories.length === 0 ? html`<p class="card">Add a story first.</p>` : html`
   <button>Check it</button>
 </form>`}
 <h2>30-day pass: ${price}</h2>
-<p class="note">${PASS.full} script checks and ${PASS.short} small checks for ${DAYS} days. No automatic renewal. Each account first gets ${FREE.full} script check and ${FREE.short} small checks free. Paying never improves your ranking.</p>
+<p class="note">${PASS.full} script checks and ${PASS.short} small checks for ${DAYS} days. No automatic renewal. Each account first gets ${FREE.full} script check and ${FREE.short} small checks free. The pass also opens story analytics. Paying never improves your ranking.</p>
 ${canBuy ? html`${mode === 'live' ? '' : html`<p class="note">Test payment: no real money is taken.</p>`}<form method="post" action="/polish/buy"><button class="plain">Buy a pass for ${price}</button></form>` : html`<p class="note">Passes are not on sale yet.</p>`}
 ${checks.length ? html`<h2>Past checks</h2>${checks.map((c) => html`<div class="card"><a href="/polish/checks/${c.id}">${c.title}</a><div class="note">${KINDS[c.kind].name} · ${day(c.at)}</div></div>`)}` : ''}`;
 

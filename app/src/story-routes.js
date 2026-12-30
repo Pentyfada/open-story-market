@@ -1,6 +1,10 @@
 import { bodyLimit } from 'hono/body-limit';
 import * as stories from './stories.js';
 import { forStory } from './deals.js';
+import * as analytics from './analytics.js';
+import * as charts from './analytics-pages.js';
+import * as premium from './premium.js';
+import * as payments from './payments.js';
 import * as audience from './audience.js';
 import * as views from './story-pages.js';
 import { message } from './pages.js';
@@ -116,6 +120,14 @@ export function storyRoutes(app, render) {
     const { body = '' } = await c.req.parseBody();
     const error = await audience.postUpdate(c.env.DB, story, String(body));
     return error ? storyResponse(c, story, { error }, 400) : c.redirect(`/stories/${story.id}`, 303);
+  });
+  app.get('/writer/stories/:id/numbers', async (c) => {
+    const story = await own(c);
+    if (!story) return notFound(c);
+    if (!(await analytics.hasPass(c.env.DB, c.get('user').id))) {
+      return render(c, 'Story analytics', charts.locked(story, premium.open(c.env) && payments.mode(c.env) !== null));
+    }
+    return render(c, 'Story analytics', charts.numbers(story, await analytics.storyNumbers(c.env.DB, story.id)));
   });
   // The only way to read a stored script. Buyers get a view-only copy in the deal room (stage 4).
   app.get('/writer/stories/:id/script', async (c) => {
