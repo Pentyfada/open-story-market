@@ -132,3 +132,10 @@ A lawyer should check holding reader money between payment and payout.
 - Free once per account: 1 script check and 3 small ones. A pass is $5 for 30 days: 10 and 50. No auto-renewal. Limits are in `app/src/premium.js`.
 - PDF text only is sent; scanned PDFs cannot be checked. Not yet tried against the real AI: read some feedback on sample scripts, and check it does not rewrite lines.
 - Terms and privacy wording must say that text is sent to Anthropic when the writer asks.
+
+## Launch safety
+
+- `/terms` and `/privacy` are drafts for a lawyer (`app/src/legal-pages.js`). Set `CONTACT_EMAIL`.
+- Signed-in people can report a published story. Staff take down, dismiss or restore under `/admin`. A taken-down story cannot be published and its script cannot be viewed in deal rooms.
+- `ALERT_EMAIL` gets an email for reports, site errors and a failed daily job, at most one an hour for each.
+- Account deletion is refused while work or money is open. Payment records, signatures, view logs and work delivered to a client are kept.

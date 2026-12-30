@@ -6,6 +6,8 @@ import { sendSignInLink } from './mail.js';
 import { audienceRoutes } from './audience-routes.js';
 import { myStoriesBackedOrFollowed, interest } from './audience.js';
 import { backedPage } from './audience-pages.js';
+import { safetyRoutes } from './safety-routes.js';
+import { alertStaff } from './alerts.js';
 import * as guides from './guide-pages.js';
 import { premiumRoutes } from './premium-routes.js';
 import { gigRoutes } from './gig-routes.js';
@@ -130,6 +132,7 @@ app.get('/guides/:id', (c) => {
   return g ? render(c, `${g.name} guide`, guides.guide(g)) : c.notFound();
 });
 
+safetyRoutes(app, render, { cookieName: COOKIE });
 storyRoutes(app, render);
 audienceRoutes(app, render);
 readerRoutes(app, render);
@@ -148,5 +151,13 @@ for (const role of ['writer', 'viewer']) {
     return render(c, 'My stories', myStories(await listOwn(c.env.DB, user.id), await interest(c.env.DB, user.id)));
   });
 }
+
+app.onError(async (e, c) => {
+  if (e.getResponse) return e.getResponse();
+  console.error(e.stack ?? e.message);
+  // The path only: query strings can hold sign-in tokens.
+  await alertStaff(c.env, 'error', 'the site hit an error', `${c.req.method} ${new URL(c.req.url).pathname}\n${e.message}\n\nMore in the Cloudflare logs.`);
+  return c.text('Something went wrong. Please try again.', 500);
+});
 
 export default app;

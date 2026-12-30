@@ -3,7 +3,7 @@ import { html, raw } from 'hono/html';
 const CSS = `
 *{box-sizing:border-box}
 body{margin:0;background:#F5F5F2;color:#172333;font:16px/1.5 Inter,system-ui,sans-serif}
-main,header{max-width:480px;margin:0 auto;padding:14px 20px}
+main,header,footer{max-width:480px;margin:0 auto;padding:14px 20px}
 header{padding-bottom:0}
 h1{font:700 30px/1.1 'Space Grotesk',Inter,sans-serif;margin:8px 0 12px}
 a{color:#172333}
@@ -59,6 +59,7 @@ ${turnstile ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/a
     : html`<a href="/signin">Sign in</a>`}</nav>
 </header>
 <main>${body}</main>
+<footer class="note"><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></footer>
 </body></html>`;
 }
 
@@ -80,7 +81,7 @@ ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
     <span><strong>${label}</strong><br><span class="note">${note}</span></span></label>`)}
   <label for="email">Email</label>
   <input id="email" type="email" name="email" required maxlength="254" autocomplete="email">
-  <label class="tick"><input type="checkbox" name="adult" value="yes" required> I am 18 or older and accept the terms</label>
+  <label class="tick"><input type="checkbox" name="adult" value="yes" required> I am 18 or older and accept the <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy notice</a></label>
   ${widget(siteKey)}
   <button>Create my account</button>
 </form>`;
@@ -113,7 +114,7 @@ export const message = (title, text) => html`<h1>${title}</h1><p>${text}</p><p><
 
 export const accountPage = (user) => html`
 <h1>Your account</h1>
-<p class="note">${user.email}</p>
+<p class="note">${user.email} · <a href="/account/delete">Delete account</a></p>
 <p class="card"><a href="/guides">Writing guides</a></p>
 <p class="card"><a href="/viewer">Stories you backed or follow</a></p>
 <p class="card"><a href="/insights">What is wanted, by genre</a></p>

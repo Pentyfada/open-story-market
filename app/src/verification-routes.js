@@ -2,6 +2,8 @@ import { getCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import * as idc from './idcheck.js';
 import { html } from 'hono/html';
+import * as safety from './safety.js';
+import { reportAdmin, reported } from './safety-pages.js';
 import * as audience from './audience.js';
 import * as orders from './orders.js';
 import { orderAdmin, moneyAdmin } from './order-pages.js';
@@ -155,9 +157,32 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
   });
 
   const adminView = async (c, error, status = 200) =>
-    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error, await audience.entered(c.env.DB), readerAdmin(await readers.forReview(c.env.DB)), html`${orderAdmin(await orders.forStaff(c.env.DB))}${moneyAdmin([...await payouts.owed(c.env), ...await stages.owed(c.env)], await payouts.failedRefunds(c.env.DB))}${gigAdmin(await gigs.feesToDecide(c.env.DB))}${problemAdmin(await stages.problems(c.env))}`), {}, status);
+    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error, await audience.entered(c.env.DB), readerAdmin(await readers.forReview(c.env.DB)), html`${reportAdmin(await safety.openReports(c.env.DB), await safety.takenDown(c.env.DB))}${orderAdmin(await orders.forStaff(c.env.DB))}${moneyAdmin([...await payouts.owed(c.env), ...await stages.owed(c.env)], await payouts.failedRefunds(c.env.DB))}${gigAdmin(await gigs.feesToDecide(c.env.DB))}${problemAdmin(await stages.problems(c.env))}`), {}, status);
 
   app.get('/admin', async (c) => ((await hasCode(c)) ? adminView(c) : mfaForm(c)));
+  const reportedStory = (c) => c.env.DB.prepare('SELECT s.*, r.id AS report_id FROM reports r JOIN stories s ON s.id = r.story_id WHERE r.id = ?').bind(c.req.param('id')).first();
+  app.get('/admin/reports/:id', async (c) => {
+    if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
+    const story = await reportedStory(c);
+    return story ? render(c, story.title, reported(story)) : adminView(c, 'Story not found.', 404);
+  });
+  app.get('/admin/reports/:id/script', async (c) => {
+    if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
+    const story = await reportedStory(c);
+    const file = story?.script_key && (await c.env.FILES.get(story.script_key));
+    if (!file) return adminView(c, 'No script.', 404);
+    await c.env.DB.prepare('INSERT INTO audit_log (actor_id, action, subject_id, note, at) VALUES (?, ?, ?, ?, ?)')
+      .bind(c.get('user').id, 'script opened for report', story.id, c.req.param('id'), now()).run();
+    return c.body(file.body, 200, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(story.script_name)}` });
+  });
+  for (const [path, fixed] of [['/admin/reports/:id', null], ['/admin/restore/:id', 'restore']]) {
+    app.post(path, async (c) => {
+      if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
+      const body = await c.req.parseBody();
+      const error = await safety.decide(c.env, c.get('user').id, fixed ?? (body.action === 'restore' ? '' : String(body.action)), c.req.param('id'), String(body.note ?? '').trim().slice(0, 300));
+      return error ? adminView(c, error, 400) : c.redirect('/admin', 303);
+    });
+  }
   app.post('/admin/readers/:id', async (c) => {
     if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
     const body = await c.req.parseBody();

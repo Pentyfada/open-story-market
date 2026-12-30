@@ -17,10 +17,10 @@ export const money = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, ''
 export const open = (env) => payments.mode(env) !== null;
 
 export const get = (db, id) => db.prepare(
-  'SELECT o.*, r.name AS reader_name, r.slug AS reader_slug, r.status AS reader_status FROM orders o JOIN readers r ON r.user_id = o.reader_id WHERE o.id = ?'
+  'SELECT o.*, COALESCE(r.name, \'Former reader\') AS reader_name, r.slug AS reader_slug, r.status AS reader_status FROM orders o LEFT JOIN readers r ON r.user_id = o.reader_id WHERE o.id = ?'
 ).bind(id).first();
 export const listFor = async (db, writerId) => (await db.prepare(
-  'SELECT o.*, r.name AS reader_name FROM orders o JOIN readers r ON r.user_id = o.reader_id WHERE writer_id = ? ORDER BY created_at DESC'
+  'SELECT o.*, COALESCE(r.name, \'Former reader\') AS reader_name FROM orders o LEFT JOIN readers r ON r.user_id = o.reader_id WHERE writer_id = ? ORDER BY created_at DESC'
 ).bind(writerId).all()).results;
 export const jobs = async (db, readerId) => (await db.prepare(
   "SELECT * FROM orders WHERE reader_id = ? AND status <> 'awaiting_payment' ORDER BY created_at DESC LIMIT 100"

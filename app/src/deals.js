@@ -67,6 +67,7 @@ export const signature = (db, dealId) => db.prepare('SELECT * FROM nda_signature
 
 /** The script opens only for this deal's buyer, who is still verified and has signed. */
 export async function mayRead(db, deal, user) {
+  if (deal && (await db.prepare('SELECT 1 FROM stories WHERE id = ? AND taken_down = 1').bind(deal.story_id).first())) return false;
   return Boolean(deal && deal.buyer_id === user.id && SIGNED.includes(deal.stage) && (await isVerifiedBuyer(db, user)) && (await signature(db, deal.id)));
 }
 export const logView = (db, deal) => db.prepare('INSERT INTO view_log (deal_id, buyer_id, file_key, at) VALUES (?, ?, ?, ?)')

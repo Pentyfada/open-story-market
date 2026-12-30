@@ -1,5 +1,6 @@
 import { html } from 'hono/html';
 import { FORMATS, GENRES } from './stories.js';
+import { reportForm } from './safety-pages.js';
 import { audienceSection, writerAudience } from './audience-pages.js';
 
 const EMBED = {
@@ -45,6 +46,7 @@ ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
 const ownerTools = (s, script, error) => html`
 <div class="card">
   <strong>${s.published_at ? 'Published' : 'Draft: only you can see this'}</strong>
+  ${s.takenDown ? html`<p role="alert">This story was taken down. Check your email for the reason.</p>` : ''}
   ${error ? html`<p role="alert">${error}</p>` : ''}
   <p><a href="/writer/stories/${s.id}/edit">Edit</a>${script ? html` · <a href="/writer/stories/${s.id}/script">Download my script</a>` : ''}</p>
   ${s.published_at
@@ -76,7 +78,8 @@ ${s.synopsis !== undefined
       ${s.budget ? html`<p><strong>Budget:</strong> ${s.budget}</p>` : ''}${s.team ? html`<p><strong>Team:</strong> ${s.team}</p>` : ''}</div>`
   : html`<div class="card"><strong>For verified buyers</strong><p class="note">Synopsis, budget estimate and team.</p></div>`}
 ${access ? accessSection(s, access) : ''}
-<p class="note">The writer keeps all rights.</p>`;
+<p class="note">The writer keeps all rights.</p>
+${audience?.user && !s.owner ? reportForm(s.id) : ''}`;
 
 export const discover = (stories, filters, choices) => html`
 <h1>Discover</h1>

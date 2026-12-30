@@ -122,6 +122,7 @@ export async function saveStory(env, ownerId, existing, values, script) {
 }
 
 export async function publish(db, story) {
+  if (story.taken_down) return 'This story was taken down. Contact us about it.';
   if (!story.logline) return 'Add a logline before publishing.';
   const t = now();
   await db.prepare('UPDATE stories SET published_at = ?, rights_confirmed_at = ?, updated_at = ? WHERE id = ?').bind(t, t, t, story.id).run();

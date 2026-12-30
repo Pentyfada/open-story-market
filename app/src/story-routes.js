@@ -15,6 +15,7 @@ export function storyRoutes(app, render) {
     const buyer = await stories.isVerifiedBuyer(c.env.DB, user);
     const view = stories.visibleStory(story, user, buyer);
     if (!view) return notFound(c);
+    if (view.owner) view.takenDown = Boolean(story.taken_down);
     if (buyer && !view.owner) extra = { ...extra, access: { deal: await forStory(c.env.DB, story.id, user.id) } };
     extra = { ...extra, audience: {
       user, updates: await audience.updates(c.env.DB, story.id),
