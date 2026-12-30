@@ -3,10 +3,11 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 to 4 of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+Stages 1 to 5 of the build plan: sign-up, sign-in by emailed link, roles, bot check,
 story editor, locked script upload, publishing, story pages, Discover, teaser videos,
 buyer verification with staff review, two-factor sign-in for admin, access requests, NDA signing, a watermarked view-only script viewer
-view logs, live chat, all seven deal stages, email notices and reminders, meeting booking and video rooms.
+view logs, live chat, all seven deal stages, email notices and reminders, meeting booking and video rooms, following, the monthly Most Wanted contest, early supporter badges,
+sharing, story updates and demand figures.
 
 ## Run on your own computer
     cd app
@@ -82,3 +83,12 @@ Never put these keys in the code or in a chat.
 3. Create an API token with Realtime permission only, then `npx wrangler secret put RTK_API_TOKEN`.
 
 Cloudflare's pricing page (checked 30 December 2026): 10,000 audio/video participant minutes a month included, then $0.002 a minute.
+
+## Most Wanted: things to know
+
+- Months run on UTC. The winner is fixed by the first visit or daily run of the next month. Ties go to the story that reached the total first. A story wins only once.
+- One account, three picks. Accounts are only email-checked, so someone with several addresses can vote more than once. Watch for bursts of new accounts before announcing a winner.
+- Admin can remove an entry, which also removes this month's votes for it.
+- Contest rules must come from a lawyer before launch.
+- Update emails go out with the daily run, 200 at a time.
+- The public site does not yet show the countdown or featured teasers.

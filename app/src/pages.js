@@ -4,11 +4,12 @@ const CSS = `
 *{box-sizing:border-box}
 body{margin:0;background:#F5F5F2;color:#172333;font:16px/1.5 Inter,system-ui,sans-serif}
 main,header{max-width:480px;margin:0 auto;padding:14px 20px}
-header{display:flex;justify-content:space-between;align-items:center}
+header{padding-bottom:0}
 h1{font:700 30px/1.1 'Space Grotesk',Inter,sans-serif;margin:8px 0 12px}
 a{color:#172333}
 .brand{font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
-nav{white-space:nowrap}
+nav{display:flex;gap:18px;align-items:center;white-space:nowrap;overflow-x:auto;min-height:44px;margin-top:4px}
+nav form{margin-left:auto}
 nav button.plain{padding:0}
 .by{display:inline-block;background:#172333;color:#70BED0;border-radius:6px;padding:2px 7px;font-size:11px}
 label.choice{display:flex;gap:10px;background:#fff;border:1.5px solid #DDDDD8;border-radius:12px;padding:12px;margin:8px 0}
@@ -36,18 +37,20 @@ input[type=datetime-local]{width:100%;box-sizing:border-box}
 @media print{body{display:none}}
 `;
 
-export function layout(title, body, { user, turnstile } = {}) {
+export function layout(title, body, { user, turnstile, description } = {}) {
   return html`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Open Story Market</title>
+${description ? html`<meta name="description" content="${description}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:site_name" content="Open Story Market">` : ''}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap">
 <style>${raw(CSS)}</style>
 ${turnstile ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>') : ''}
 </head><body>
 <header>
   <div><a class="brand" href="/">Open Story Market</a><br><span class="by">by Orcupie Studios</span></div>
-  <nav style="display:flex;gap:12px;align-items:center"><a href="/discover">Discover</a>
+  <nav><a href="/discover">Discover</a>
+  <a href="/most-wanted">Most Wanted</a>
   ${user?.roles.some((r) => r === 'writer' || r === 'buyer') ? html`<a href="/deals">Deals</a>` : ''}
   ${user
     ? html`<form method="post" action="/logout"><button class="plain">Sign out</button></form>`
@@ -109,9 +112,6 @@ export const message = (title, text) => html`<h1>${title}</h1><p>${text}</p><p><
 export const accountPage = (user) => html`
 <h1>Your account</h1>
 <p class="note">${user.email}</p>
-${user.roles.map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}`;
-
-const AREAS = {
-  viewer: ['Watch and vote', 'Voting opens with Most Wanted.'],
-};
-export const areaPage = (role) => html`<h1>${AREAS[role][0]}</h1><p class="card">${AREAS[role][1]}</p><p><a href="/account">Your account</a></p>`;
+<p class="card"><a href="/viewer">Stories you backed or follow</a></p>
+<p class="card"><a href="/insights">What is wanted, by genre</a></p>
+${user.roles.filter((r) => r !== 'viewer').map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}`;

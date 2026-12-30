@@ -1,6 +1,7 @@
 import { getCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import * as idc from './idcheck.js';
+import * as audience from './audience.js';
 import * as v from './verification.js';
 import * as views from './verification-pages.js';
 import * as totp from './totp.js';
@@ -145,9 +146,16 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
   });
 
   const adminView = async (c, error, status = 200) =>
-    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error), {}, status);
+    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error, await audience.entered(c.env.DB)), {}, status);
 
   app.get('/admin', async (c) => ((await hasCode(c)) ? adminView(c) : mfaForm(c)));
+  app.post('/admin/contest/:id', async (c) => {
+    if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
+    const { action, note = '' } = await c.req.parseBody();
+    if (!['remove', 'restore'].includes(action) || !String(note).trim()) return adminView(c, 'Give a reason.', 400);
+    const done = await audience.setRemoved(c.env.DB, c.get('user').id, c.req.param('id'), action === 'remove', String(note).trim().slice(0, 300));
+    return done ? c.redirect('/admin', 303) : adminView(c, 'Story not found.', 404);
+  });
   app.post('/admin/buyers/:id', async (c) => {
     if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
     const { action, note = '' } = await c.req.parseBody();

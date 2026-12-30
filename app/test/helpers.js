@@ -3,7 +3,7 @@ import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.js';
 
 export const ORIGIN = 'http://localhost';
-const TABLES = ['bookings', 'call_participants', 'call_rooms', 'messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
+const TABLES = ['outbox', 'story_updates', 'follows', 'votes', 'winners', 'search_counts', 'bookings', 'call_participants', 'call_rooms', 'messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
 
 export async function setup() {
   const proxy = await getPlatformProxy({ persist: false });

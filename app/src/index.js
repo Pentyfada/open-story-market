@@ -3,6 +3,9 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import * as auth from './auth.js';
 import * as pages from './pages.js';
 import { sendSignInLink } from './mail.js';
+import { audienceRoutes } from './audience-routes.js';
+import { myStoriesBackedOrFollowed, interest } from './audience.js';
+import { backedPage } from './audience-pages.js';
 import { dealRoutes } from './deal-routes.js';
 import { storyRoutes } from './story-routes.js';
 import { verificationRoutes } from './verification-routes.js';
@@ -39,7 +42,14 @@ const form = {
   signup: (c, error, status) => render(c, 'Join', pages.signupPage(c.env.TURNSTILE_SITE_KEY, error), { turnstile: true }, status),
   signin: (c, error, status) => render(c, 'Sign in', pages.signinPage(c.env.TURNSTILE_SITE_KEY, error), { turnstile: true }, status),
 };
-app.get('/signup', (c) => form.signup(c));
+// A shared story brings people back to it after they join. Only our own story addresses are accepted.
+const NEXT = 'osm_next';
+const STORY_PATH = /^\/stories\/[0-9a-f-]{36}$/;
+app.get('/signup', (c) => {
+  const next = c.req.query('next');
+  if (next && STORY_PATH.test(next)) setCookie(c, NEXT, next, { httpOnly: true, secure: !isLocal(c.req.url), sameSite: 'Lax', path: '/', maxAge: 3600 });
+  return form.signup(c);
+});
 app.get('/signin', (c) => form.signin(c));
 
 async function requestLink(c, kind) {
@@ -85,7 +95,9 @@ app.post('/auth/verify', async (c) => {
   setCookie(c, COOKIE, session, {
     httpOnly: true, secure: !isLocal(c.req.url), sameSite: 'Lax', path: '/', maxAge: auth.SESSION_DAYS * 86400,
   });
-  return c.redirect('/account', 303);
+  const next = getCookie(c, NEXT);
+  if (next) deleteCookie(c, NEXT, { path: '/' });
+  return c.redirect(next && STORY_PATH.test(next) ? next : '/account', 303);
 });
 
 app.post('/logout', async (c) => {
@@ -100,6 +112,7 @@ app.get('/account', (c) => {
 });
 
 storyRoutes(app, render);
+audienceRoutes(app, render);
 dealRoutes(app, render);
 verificationRoutes(app, render, { cookieName: COOKIE, isLocal });
 
@@ -107,9 +120,9 @@ for (const role of ['writer', 'viewer']) {
   app.get(`/${role}`, async (c) => {
     const user = c.get('user');
     if (!user) return c.redirect('/signin');
+    if (role === 'viewer') return render(c, 'Watch and vote', backedPage(await myStoriesBackedOrFollowed(c.env.DB, user.id)));
     if (!user.roles.includes(role)) return render(c, 'Not allowed', pages.message('This area is not for your account', 'Sign in with an account that has access.'), {}, 403);
-    if (role === 'writer') return render(c, 'My stories', myStories(await listOwn(c.env.DB, user.id)));
-    return render(c, role, pages.areaPage(role));
+    return render(c, 'My stories', myStories(await listOwn(c.env.DB, user.id), await interest(c.env.DB, user.id)));
   });
 }
 

@@ -1,6 +1,7 @@
 import { bodyLimit } from 'hono/body-limit';
 import * as stories from './stories.js';
 import { forStory } from './deals.js';
+import * as audience from './audience.js';
 import * as views from './story-pages.js';
 import { message } from './pages.js';
 
@@ -15,11 +16,20 @@ export function storyRoutes(app, render) {
     const view = stories.visibleStory(story, user, buyer);
     if (!view) return notFound(c);
     if (buyer && !view.owner) extra = { ...extra, access: { deal: await forStory(c.env.DB, story.id, user.id) } };
-    return render(c, view.title, views.storyPage(view, { script: view.owner && story.script_key, ...extra }), {}, status);
+    extra = { ...extra, audience: {
+      user, updates: await audience.updates(c.env.DB, story.id),
+      mine: user && await audience.mine(c.env.DB, user.id, story.id),
+      inContest: await audience.eligible(c.env.DB, story.id),
+      entered: Boolean(story.contest_entered_at), removed: Boolean(story.contest_removed),
+    } };
+    // Link previews only ever carry what the public may see.
+    const description = view.published_at ? (story.logline_public ? story.logline : `${view.format} · ${view.genre}`) : undefined;
+    return render(c, view.title, views.storyPage(view, { script: view.owner && story.script_key, ...extra }), { description }, status);
   };
 
   app.get('/discover', async (c) => {
     const filters = c.req.query();
+    if (filters.genre) await audience.countSearch(c.env.DB, filters.genre);
     const user = c.get('user');
     const buyer = await stories.isVerifiedBuyer(c.env.DB, user);
     const list = (await stories.listPublished(c.env.DB, filters)).map((s) => stories.visibleStory(s, user, buyer));
@@ -86,6 +96,25 @@ export function storyRoutes(app, render) {
     if (!story) return notFound(c);
     await stories.deleteStory(c.env, story);
     return c.redirect('/writer', 303);
+  });
+  app.post('/writer/stories/:id/enter', async (c) => {
+    const story = await own(c);
+    if (!story) return notFound(c);
+    const error = await audience.enter(c.env.DB, story);
+    return error ? storyResponse(c, story, { error }, 400) : c.redirect(`/stories/${story.id}`, 303);
+  });
+  app.post('/writer/stories/:id/withdraw', async (c) => {
+    const story = await own(c);
+    if (!story) return notFound(c);
+    await audience.withdraw(c.env.DB, story);
+    return c.redirect(`/stories/${story.id}`, 303);
+  });
+  app.post('/writer/stories/:id/updates', async (c) => {
+    const story = await own(c);
+    if (!story) return notFound(c);
+    const { body = '' } = await c.req.parseBody();
+    const error = await audience.postUpdate(c.env.DB, story, String(body));
+    return error ? storyResponse(c, story, { error }, 400) : c.redirect(`/stories/${story.id}`, 303);
   });
   // The only way to read a stored script. Buyers get a view-only copy in the deal room (stage 4).
   app.get('/writer/stories/:id/script', async (c) => {

@@ -1,5 +1,6 @@
 import { html } from 'hono/html';
 import { FORMATS, GENRES } from './stories.js';
+import { audienceSection, writerAudience } from './audience-pages.js';
 
 const EMBED = {
   youtube: (id) => `https://www.youtube-nocookie.com/embed/${id}`,
@@ -11,11 +12,13 @@ export const teaserLink = (s) => s?.teaser_provider === 'youtube' ? `https://you
 const options = (list, selected) => list.map((v) => html`<option ${v === selected ? 'selected' : ''}>${v}</option>`);
 const meta = (s) => [s.format, s.genre, s.language, s.country].filter(Boolean).join(' · ');
 
-export const myStories = (stories) => html`
+const counts = (i) => i ? html`<div class="note">${i.follows} follows · ${i.votes} votes this month · ${i.requests} requests in 30 days</div>` : '';
+
+export const myStories = (stories, interest = []) => html`
 <h1>My stories</h1>
 ${stories.length === 0 ? html`<p class="card">No stories yet. A title, format and genre are enough to start a draft.</p>` : ''}
 ${stories.map((s) => html`<div class="card"><a href="/stories/${s.id}"><strong>${s.title}</strong></a>
-  <div class="note">${s.published_at ? 'Published' : 'Draft'} · ${s.format} · ${s.genre}${s.script_key ? ' · Script locked' : ''}</div></div>`)}
+  <div class="note">${s.published_at ? 'Published' : 'Draft'} · ${s.format} · ${s.genre}${s.script_key ? ' · Script locked' : ''}</div>${s.published_at ? counts(interest.find((i) => i.id === s.id)) : ''}</div>`)}
 <a class="btn" href="/writer/stories/new">Add a story</a>`;
 
 export const editor = (s, error) => html`
@@ -58,13 +61,15 @@ const accessSection = (s, { deal }) => deal
   <label>Message to the writer (optional)<textarea name="message" rows="3" maxlength="500"></textarea></label>
   <button>Request access</button></form>`;
 
-export const storyPage = (s, { script, error, access } = {}) => html`
+export const storyPage = (s, { script, error, access, audience } = {}) => html`
 <p><a href="/discover">Back to Discover</a></p>
 ${s.owner ? ownerTools(s, script, error) : ''}
+${s.owner && audience ? writerAudience(s, audience) : ''}
 ${s.teaser_provider ? html`<iframe class="teaser" src="${EMBED[s.teaser_provider](s.teaser_id)}" title="Teaser for ${s.title}" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>` : ''}
 <h1>${s.title}</h1>
 <p class="note">${meta(s)}</p>
 ${s.logline ? html`<p>${s.logline}</p>` : ''}
+${audience ? audienceSection(s, audience) : ''}
 ${s.synopsis !== undefined
   ? html`<div class="card"><h2>Synopsis</h2><p class="pre">${s.synopsis || 'Not added yet.'}</p>
       ${s.budget ? html`<p><strong>Budget:</strong> ${s.budget}</p>` : ''}${s.team ? html`<p><strong>Team:</strong> ${s.team}</p>` : ''}</div>`
