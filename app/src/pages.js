@@ -102,8 +102,6 @@ export const accountPage = (user) => html`
 ${user.roles.map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}`;
 
 const AREAS = {
-  buyer: ['Projects', 'Your account is not verified yet. Verification comes in stage 3.'],
   viewer: ['Watch and vote', 'Voting opens with Most Wanted.'],
-  admin: ['Admin', 'Staff tools arrive with buyer verification.'],
 };
 export const areaPage = (role) => html`<h1>${AREAS[role][0]}</h1><p class="card">${AREAS[role][1]}</p><p><a href="/account">Your account</a></p>`;

@@ -1,0 +1,122 @@
+import { getCookie } from 'hono/cookie';
+import * as v from './verification.js';
+import * as views from './verification-pages.js';
+import * as totp from './totp.js';
+import { sha256, now } from './auth.js';
+import { sendEmail } from './mail.js';
+import { message } from './pages.js';
+
+const MFA_HOURS = 8;
+const MAX_TRIES = 5;
+
+export function verificationRoutes(app, render, { cookieName, isLocal }) {
+  const denied = (c) => render(c, 'Not allowed', message('This area is not for your account', 'Sign in with an account that has access.'), {}, 403);
+  const needRole = (role) => async (c, next) => {
+    const user = c.get('user');
+    if (!user) return c.redirect('/signin');
+    if (!user.roles.includes(role)) return denied(c);
+    await next();
+  };
+
+  // Buyer
+  app.use('/buyer', needRole('buyer'));
+  app.use('/buyer/*', needRole('buyer'));
+  const show = async (c, extra = {}, status = 200) =>
+    render(c, 'Projects', views.buyerPage(await v.getApplication(c.env.DB, c.get('user').id), extra), {}, status);
+
+  app.get('/buyer', (c) => show(c));
+  app.post('/buyer/application', async (c) => {
+    const user = c.get('user');
+    const existing = await v.getApplication(c.env.DB, user.id);
+    if (!v.editable(existing)) return show(c, {}, 409);
+    const form = v.readApplication(await c.req.parseBody());
+    if (form.error) return show(c, { error: form.error }, 400);
+    await v.saveDraft(c.env.DB, user.id, existing, form.values);
+    return c.redirect('/buyer', 303);
+  });
+  app.post('/buyer/work-email', async (c) => {
+    const a = await v.getApplication(c.env.DB, c.get('user').id);
+    if (!a?.work_email || !v.editable(a)) return show(c, { error: 'Save a work email first.' }, 400);
+    const token = await v.workEmailToken(c.env.DB, a);
+    if (!token) return show(c, { error: 'Too many emails. Wait 15 minutes and try again.' }, 429);
+    const link = `${new URL(c.req.url).origin}/verify-work-email?token=${token}`;
+    if (c.env.DEV_SHOW_LINK === '1' && isLocal(c.req.url)) return show(c, { devLink: link });
+    try {
+      await sendEmail(c.env, a.work_email, 'Confirm your work email', `Open this link to confirm your work email for Open Story Market. It works for 24 hours.\n\n${link}\n\nIf you did not ask for it, ignore this email.`);
+    } catch (e) {
+      console.error(e.message);
+      return show(c, { error: 'We could not send the email. Please try again shortly.' }, 503);
+    }
+    return show(c, { notice: 'Confirmation link sent to your work email.' });
+  });
+  app.post('/buyer/submit', async (c) => {
+    const user = c.get('user');
+    const a = await v.getApplication(c.env.DB, user.id);
+    if (a?.status !== 'draft' || v.missing(a).length) return show(c, { error: 'Your application is not complete yet.' }, 400);
+    await v.submit(c.env.DB, user.id);
+    return c.redirect('/buyer', 303);
+  });
+
+  app.get('/verify-work-email', (c) => render(c, 'Confirm work email', views.confirmWorkPage(c.req.query('token') ?? '')));
+  app.post('/verify-work-email', async (c) => {
+    const { token } = await c.req.parseBody();
+    const ok = token && (await v.confirmWorkEmail(c.env.DB, String(token)));
+    return ok
+      ? render(c, 'Confirmed', message('Work email confirmed', 'Return to your Projects page to send your application.'))
+      : render(c, 'Link expired', message('That link no longer works', 'Ask for a new one from your Projects page.'), {}, 400);
+  });
+
+  // Admin: needs the admin role AND a fresh authenticator code.
+  app.use('/admin', needRole('admin'));
+  app.use('/admin/*', needRole('admin'));
+
+  const sessionHash = (c) => sha256(getCookie(c, cookieName));
+  const hasCode = async (c) => Boolean(await c.env.DB.prepare('SELECT 1 FROM sessions WHERE token_hash = ? AND mfa_at > ?')
+    .bind(await sessionHash(c), now() - MFA_HOURS * 3600).first());
+  const factor = (c) => c.env.DB.prepare('SELECT * FROM admin_mfa WHERE user_id = ?').bind(c.get('user').id).first();
+
+  async function mfaForm(c, error, status = 200) {
+    if (!c.env.MFA_KEY) return render(c, 'Not set up', message('Admin is locked', 'The MFA_KEY secret is not set.'), {}, 503);
+    let row = await factor(c);
+    if (!row) {
+      const secret = crypto.getRandomValues(new Uint8Array(20));
+      await c.env.DB.prepare('INSERT INTO admin_mfa (user_id, secret_enc) VALUES (?, ?)').bind(c.get('user').id, await totp.seal(c.env.MFA_KEY, secret)).run();
+      row = await factor(c);
+    }
+    // The key is shown only until the first correct code.
+    const secret = row.confirmed_at ? null : totp.base32(await totp.open(c.env.MFA_KEY, row.secret_enc));
+    return render(c, 'Two-factor sign-in', views.mfaPage({ secret, account: c.get('user').email, error }), {}, status);
+  }
+
+  app.post('/admin/mfa', async (c) => {
+    const row = c.env.MFA_KEY && (await factor(c));
+    if (!row) return mfaForm(c);
+    const t = now();
+    const fresh = t - row.tries_since > 15 * 60;
+    if (!fresh && row.tries >= MAX_TRIES) return mfaForm(c, 'Too many tries. Wait 15 minutes.', 429);
+    await c.env.DB.prepare('UPDATE admin_mfa SET tries = ?, tries_since = ? WHERE user_id = ?')
+      .bind(fresh ? 1 : row.tries + 1, fresh ? t : row.tries_since, row.user_id).run();
+    const { code } = await c.req.parseBody();
+    const step = await totp.matchStep(await totp.open(c.env.MFA_KEY, row.secret_enc), String(code ?? ''), row.last_step);
+    if (step === null) return mfaForm(c, 'That code did not match.', 400);
+    await c.env.DB.batch([
+      c.env.DB.prepare('UPDATE admin_mfa SET last_step = ?, tries = 0, confirmed_at = COALESCE(confirmed_at, ?) WHERE user_id = ?').bind(step, t, row.user_id),
+      c.env.DB.prepare('UPDATE sessions SET mfa_at = ? WHERE token_hash = ?').bind(t, await sessionHash(c)),
+    ]);
+    return c.redirect('/admin', 303);
+  });
+
+  const adminView = async (c, error, status = 200) =>
+    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error), {}, status);
+
+  app.get('/admin', async (c) => ((await hasCode(c)) ? adminView(c) : mfaForm(c)));
+  app.post('/admin/buyers/:id', async (c) => {
+    if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
+    const { action, note = '', id_checked } = await c.req.parseBody();
+    if (!['approve', 'decline', 'revoke'].includes(action)) return adminView(c, 'Unknown action.', 400);
+    if (action === 'approve' && id_checked !== 'yes') return adminView(c, 'Confirm their ID before approving.', 400);
+    if (action !== 'approve' && !String(note).trim()) return adminView(c, 'Give a reason.', 400);
+    const done = await v.decide(c.env.DB, c.get('user').id, c.req.param('id'), action, String(note).trim().slice(0, 300));
+    return done ? c.redirect('/admin', 303) : adminView(c, 'That application could not be changed.', 409);
+  });
+}

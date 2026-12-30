@@ -3,3 +3,5 @@ TURNSTILE_SITE_KEY=1x00000000000000000000AA
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 # Shows the sign-in link on screen instead of emailing it. Works on localhost only.
 DEV_SHOW_LINK=1
+# Encrypts admin authenticator keys. Use a long random value online: wrangler secret put MFA_KEY
+MFA_KEY=local-only-key

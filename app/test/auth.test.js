@@ -77,3 +77,8 @@ test('signing out ends the session', async () => {
   await post('/logout', {}, { cookie });
   assert.equal((await get('/writer', cookie)).status, 302);
 });
+
+test('pages let browsers send an Origin header with our own forms', async () => {
+  const res = await t.get('/signin');
+  assert.equal(res.headers.get('referrer-policy'), 'same-origin');
+});

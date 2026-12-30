@@ -3,11 +3,11 @@ import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.js';
 
 export const ORIGIN = 'http://localhost';
-const TABLES = ['buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
+const TABLES = ['audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
 
 export async function setup() {
   const proxy = await getPlatformProxy({ persist: false });
-  const env = { DB: proxy.env.DB, FILES: proxy.env.FILES, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret', DEV_SHOW_LINK: '1' };
+  const env = { DB: proxy.env.DB, FILES: proxy.env.FILES, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret', DEV_SHOW_LINK: '1', MFA_KEY: 'test-key' };
   const dir = new URL('../migrations/', import.meta.url);
   for (const file of readdirSync(dir).sort()) {
     const sql = readFileSync(new URL(file, dir), 'utf8').replace(/^--.*$/gm, '');

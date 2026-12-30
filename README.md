@@ -3,8 +3,9 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 and 2 of the build plan: sign-up, sign-in by emailed link, roles, bot check,
-story editor, locked script upload, publishing, story pages, Discover and teaser videos.
+Stages 1 to 3 of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+story editor, locked script upload, publishing, story pages, Discover, teaser videos,
+buyer verification with staff review, and two-factor sign-in for admin.
 
 ## Run on your own computer
     cd app
@@ -20,8 +21,9 @@ story editor, locked script upload, publishing, story pages, Discover and teaser
 4. Create a Turnstile widget in the Cloudflare dashboard; put the site key in `wrangler.jsonc`
 5. `npx wrangler secret put TURNSTILE_SECRET`
 6. Create a Resend account, verify your domain, set `MAIL_FROM`, then `npx wrangler secret put RESEND_API_KEY`
-7. `npm run deploy`
-8. In `site/public/index.html` set the app address, then run `npx wrangler deploy` inside `site/`
+7. `npx wrangler secret put MFA_KEY` (a long random value; changing it locks admins out of their authenticator)
+8. `npm run deploy`
+9. In `site/public/index.html` set the app address, then run `npx wrangler deploy` inside `site/`
 
 Never set `DEV_SHOW_LINK` online. Never commit `.dev.vars`.
 
@@ -34,11 +36,13 @@ Sign up first, then:
 - Sign-in link: single use, 15 minutes, only hashes stored, limited to 3 per address per 15 minutes.
 - There is no per-visitor rate limit beyond Turnstile; consider a Cloudflare rate limiting rule.
 - Expired tokens and sessions are not yet cleaned up (add with the Cron reminders in stage 4).
-- Admin has no second factor yet (stage 3). Do not add real staff data before then.
+- Admin needs an authenticator code, valid 8 hours. Whoever signs in first after being made admin enrols the app, so enrol straight away.
+- A lost authenticator is reset by deleting the person's row in `admin_mfa`.
 - Terms of use and privacy policy are not written yet; the sign-up box refers to terms.
 - Stories: `visibleStory` in `app/src/stories.js` decides who sees what. Scripts are only served to their owner.
 - Uploads are checked by size, extension and first bytes, but not scanned for malware. Decide on scanning before stage 4 lets buyers read them.
-- Nobody is a verified buyer until stage 3 fills `buyer_verifications`.
+- Buyer approval: no ID service is connected yet. Staff must confirm government ID outside the platform and tick a box. No ID documents are stored.
+- Approvals and removals are recorded in `audit_log`. Applicants are not emailed about decisions yet.
 - No takedown or hide control for disputed stories yet (stage 7). Do not open to the public before then.
 - Deleting a user would remove their database rows but not their files in R2; handle this when account deletion is built.
 - Restore: D1 Time Travel (`npx wrangler d1 time-travel`). Practise it before launch.

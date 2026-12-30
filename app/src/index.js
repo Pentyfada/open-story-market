@@ -4,6 +4,7 @@ import * as auth from './auth.js';
 import * as pages from './pages.js';
 import { sendSignInLink } from './mail.js';
 import { storyRoutes } from './story-routes.js';
+import { verificationRoutes } from './verification-routes.js';
 import { listOwn } from './stories.js';
 import { myStories } from './story-pages.js';
 
@@ -24,7 +25,8 @@ app.use('*', async (c, next) => {
   c.header('Content-Security-Policy',
     "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
   c.header('X-Content-Type-Options', 'nosniff');
-  c.header('Referrer-Policy', 'no-referrer');
+  // Must not be 'no-referrer': browsers then send 'Origin: null' on our own forms, which the check above refuses.
+  c.header('Referrer-Policy', 'same-origin');
   c.header('Cache-Control', 'no-store');
 });
 
@@ -95,8 +97,9 @@ app.get('/account', (c) => {
 });
 
 storyRoutes(app, render);
+verificationRoutes(app, render, { cookieName: COOKIE, isLocal });
 
-for (const role of ['writer', 'buyer', 'viewer', 'admin']) {
+for (const role of ['writer', 'viewer']) {
   app.get(`/${role}`, async (c) => {
     const user = c.get('user');
     if (!user) return c.redirect('/signin');
