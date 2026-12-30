@@ -3,11 +3,11 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 to 5 of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+Stages 1 to 5, and part 1 of stage 6, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
 story editor, locked script upload, publishing, story pages, Discover, teaser videos,
 buyer verification with staff review, two-factor sign-in for admin, access requests, NDA signing, a watermarked view-only script viewer
 view logs, live chat, all seven deal stages, email notices and reminders, meeting booking and video rooms, following, the monthly Most Wanted contest, early supporter badges,
-sharing, story updates and demand figures.
+sharing, story updates, demand figures, reader applications, test reads and public reader profiles.
 
 ## Run on your own computer
     cd app
@@ -92,3 +92,10 @@ Cloudflare's pricing page (checked 30 December 2026): 10,000 audio/video partici
 - Contest rules must come from a lawyer before launch.
 - Update emails go out with the daily run, 200 at a time.
 - The public site does not yet show the countdown or featured teasers.
+
+## Readers: things to know
+
+- The reader agreement (`app/src/reader-agreement.js`) is a placeholder for a lawyer to replace.
+- The test script (`app/src/test-script.js`) is the same for everyone. Change it if answers start to circulate.
+- Staff judge the samples and test read. Profiles refuse emails, phone numbers and links, but staff should still check the wording.
+- Ordering and payment are not built yet (stage 6, part 2).

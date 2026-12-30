@@ -207,3 +207,13 @@ test('the admin sees the name on the ID', async () => {
   const { cookie } = await admin();
   assert.ok((await (await t.get('/admin', cookie)).text()).includes('BEATRICE OTHERNAME'));
 });
+
+test('an admin moves a reader through vetting from the admin page', async () => {
+  const sample = 'a'.repeat(150);
+  const applicant = await join(t, 'viewer', 'ren@example.com');
+  await t.post('/reader/apply', { name: 'Ren Reader', experience: 'Six years.', languages: 'English', 'genre:Drama': 'yes', sample_one: sample, sample_two: sample }, { cookie: applicant.cookie });
+  const { cookie } = await admin();
+  assert.ok((await (await t.get('/admin', cookie)).text()).includes('Send test read'));
+  assert.equal((await t.post(`/admin/readers/${await userId('ren@example.com')}`, { action: 'test' }, { cookie })).status, 303);
+  assert.equal(t.mail.at(-1).subject, 'Your test read is ready');
+});

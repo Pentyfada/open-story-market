@@ -65,7 +65,7 @@ ${list.map((s) => html`<div class="card"><a href="/stories/${s.id}"><strong>${s.
   <details><summary>${s.contest_removed ? 'Restore' : 'Remove from contest'}</summary><form method="post" action="/admin/contest/${s.id}">
     <label>Reason<input name="note" maxlength="300" required></label><button name="action" value="${s.contest_removed ? 'restore' : 'remove'}">Confirm</button></form></details></div>`)}`;
 
-export const adminPage = (pending, verified, error, entries = []) => html`
+export const adminPage = (pending, verified, error, entries = [], readerList = '') => html`
 <h1>Admin</h1>
 ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
 <h2>Buyers waiting for review (${pending.length})</h2>
@@ -90,4 +90,5 @@ ${verified.map((v) => html`<div class="card"><strong>${v.full_name}</strong> <sp
   ${v.id_status !== 'Approved' ? html`<p role="alert"><strong>ID check now: ${v.id_status ?? 'Not done'}.</strong> Review this buyer.</p>` : ''}
   <details><summary>Remove verification</summary><form method="post" action="/admin/buyers/${v.user_id}">
     <label>Reason<input name="note" maxlength="300" required></label><button name="action" value="revoke">Remove</button></form></details></div>`)}
+${readerList}
 ${contestSection(entries)}`;

@@ -8,12 +8,14 @@ header{padding-bottom:0}
 h1{font:700 30px/1.1 'Space Grotesk',Inter,sans-serif;margin:8px 0 12px}
 a{color:#172333}
 .brand{font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
-nav{display:flex;gap:18px;align-items:center;white-space:nowrap;overflow-x:auto;min-height:44px;margin-top:4px}
+nav{display:flex;gap:14px;align-items:center;white-space:nowrap;overflow-x:auto;min-height:44px;margin-top:4px}
 nav form{margin-left:auto}
 nav button.plain{padding:0}
 .by{display:inline-block;background:#172333;color:#70BED0;border-radius:6px;padding:2px 7px;font-size:11px}
 label.choice{display:flex;gap:10px;background:#fff;border:1.5px solid #DDDDD8;border-radius:12px;padding:12px;margin:8px 0}
 label.choice:has(:checked){border-color:#172333}
+fieldset{border:1.5px solid #DDDDD8;border-radius:12px}
+fieldset .tick{margin:8px 0}
 label.tick{display:flex;gap:10px;margin:14px 0}
 input[type=email]{width:100%;height:48px;border:1.5px solid #8A90A6;border-radius:10px;padding:0 12px;font:inherit}
 button,.btn{display:block;width:100%;min-height:50px;border:0;border-radius:12px;background:#F2A900;color:#172333;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;margin-top:12px}
@@ -53,7 +55,7 @@ ${turnstile ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/a
   <a href="/most-wanted">Most Wanted</a>
   ${user?.roles.some((r) => r === 'writer' || r === 'buyer') ? html`<a href="/deals">Deals</a>` : ''}
   ${user
-    ? html`<form method="post" action="/logout"><button class="plain">Sign out</button></form>`
+    ? html`<a href="/account">Account</a><form method="post" action="/logout"><button class="plain">Sign out</button></form>`
     : html`<a href="/signin">Sign in</a>`}</nav>
 </header>
 <main>${body}</main>
@@ -114,4 +116,6 @@ export const accountPage = (user) => html`
 <p class="note">${user.email}</p>
 <p class="card"><a href="/viewer">Stories you backed or follow</a></p>
 <p class="card"><a href="/insights">What is wanted, by genre</a></p>
+<p class="card"><a href="/readers">Vetted readers</a></p>
+<p class="card"><a href="/reader">Read scripts for pay</a></p>
 ${user.roles.filter((r) => r !== 'viewer').map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}`;
