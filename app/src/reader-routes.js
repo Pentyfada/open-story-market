@@ -3,6 +3,8 @@ import * as readers from './readers.js';
 import * as views from './reader-pages.js';
 import { readReport } from './report-template.js';
 import * as orders from './orders.js';
+import * as payments from './payments.js';
+import * as payouts from './payouts.js';
 import { message } from './pages.js';
 
 export function readerRoutes(app, render) {
@@ -24,7 +26,8 @@ export function readerRoutes(app, render) {
   app.use('/reader/*', signedIn);
   const show = async (c, extra, status = 200) => {
     const id = c.get('user').id;
-    return render(c, 'Reading', views.readerHome(await readers.get(c.env.DB, id), { ...extra, jobs: await orders.jobs(c.env.DB, id) }), {}, status);
+    return render(c, 'Reading', views.readerHome(await readers.get(c.env.DB, id), { ...extra, jobs: await orders.jobs(c.env.DB, id),
+      payout: ['test', 'live'].includes(payments.mode(c.env)) ? { account: await payouts.account(c.env, id) } : null }), {}, status);
   };
   app.get('/reader', (c) => show(c));
   app.post('/reader/apply', async (c) => {
@@ -43,6 +46,15 @@ export function readerRoutes(app, render) {
     const { report, error } = readReport(body);
     if (error) return show(c, { error, values: body }, 400);
     await readers.submitTest(c.env.DB, user.id, report);
+    return c.redirect('/reader', 303);
+  });
+  app.post('/reader/payout', async (c) => {
+    const user = c.get('user');
+    const reader = await readers.get(c.env.DB, user.id);
+    if (!['active', 'suspended'].includes(reader?.status) || !c.env.PAYOUT_KEY) return show(c, {}, 409);
+    const { values, error } = payouts.readAccount(await c.req.parseBody());
+    if (error) return show(c, { error }, 400);
+    await payouts.save(c.env, user, values);
     return c.redirect('/reader', 303);
   });
   app.post('/reader/sign', async (c) => {

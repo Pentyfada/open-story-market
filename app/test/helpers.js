@@ -3,7 +3,7 @@ import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.js';
 
 export const ORIGIN = 'http://localhost';
-const TABLES = ['orders', 'reader_agreements', 'readers', 'outbox', 'story_updates', 'follows', 'votes', 'winners', 'search_counts', 'bookings', 'call_participants', 'call_rooms', 'messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
+const TABLES = ['refunds', 'payout_accounts', 'orders', 'reader_agreements', 'readers', 'outbox', 'story_updates', 'follows', 'votes', 'winners', 'search_counts', 'bookings', 'call_participants', 'call_rooms', 'messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
 
 export async function setup() {
   const proxy = await getPlatformProxy({ persist: false });
@@ -44,6 +44,7 @@ export async function setup() {
   };
   return {
     env, get, post, didit, mail, rtk,
+    hook: (path, body, headers) => app.request(ORIGIN + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }, env),
     async reset() { didit.clear(); mail.length = 0; rtk.length = 0; for (const t of TABLES) await env.DB.prepare(`DELETE FROM ${t}`).run(); },
     async close() { globalThis.fetch = realFetch; await proxy.dispose(); },
   };

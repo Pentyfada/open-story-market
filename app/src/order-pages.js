@@ -50,15 +50,21 @@ const reportForm = (o, v) => html`
   <button>Submit report</button>
 </form>`;
 
-export const writerOrder = (o, error) => html`
+export const toCheckout = (o, link) => html`
+<h1>Pay ${money(o.price_cents)}</h1>
+<p class="note">You will pay on Flutterwave's page and come back here. We never see your card or bank details.</p>
+<p class="card"><a href="${link}">Continue to Flutterwave</a></p>
+<p><a href="/orders/${o.id}">Back to the order</a></p>`;
+
+export const writerOrder = (o, error, mode) => html`
 <p><a href="/orders">My report orders</a></p>
 <h1>${o.title}</h1>
 <p class="note">${TYPES[o.type].name} · ${money(o.price_cents)} · <a href="/readers/${o.reader_slug}">${o.reader_name}</a></p>
 <p class="card"><strong>${STATUS[o.status]}</strong>${o.status === 'accepted' ? ` · due ${day(o.due_at)}` : ''}</p>
 ${alert(error)}
-${o.status === 'awaiting_payment' ? html`${notice}<p class="note">Test payment: no money is taken.</p>${button(o, 'pay', `Pay ${money(o.price_cents)}`)}` : ''}
+${o.status === 'awaiting_payment' ? html`${notice}${mode === 'live' ? '' : html`<p class="note">Test payment: no money is taken.</p>`}${button(o, 'pay', `Pay ${money(o.price_cents)}`)}` : ''}
 ${o.status === 'conflict' ? html`<p class="card pre">${o.conflicts}</p>${button(o, 'continue', 'Go ahead with this reader')}` : ''}
-${['declined', 'cancelled'].includes(o.status) && o.paid_at ? html`<p class="note">Your payment is due back to you.</p>` : ''}
+${['declined', 'cancelled'].includes(o.status) && o.paid_at ? html`<p class="note">Your payment will be refunded.</p>` : ''}
 ${o.status === 'delivered' ? html`${reportView(o)}
   <form method="post" action="/orders/${o.id}/feedback">
     <label>Rate this report<select name="rating"><option value="">1 to 5</option>${[1, 2, 3, 4, 5].map((n) => html`<option ${o.rating === n ? 'selected' : ''}>${n}</option>`)}</select></label>
@@ -93,10 +99,20 @@ export const orderViewer = (o) => html`
 <div id="pages" data-src="/orders/${o.id}/script.pdf"></div>
 ${raw('<script type="module" src="/viewer.js"></script>')}`;
 
+export const moneyAdmin = (owed, refunds) => html`<h2>Readers to pay (${owed.length})</h2>
+<p class="note">Send each payment from your Flutterwave dashboard, then record its reference here.</p>
+${owed.map((o) => html`<div class="card"><strong>${o.reader_name}: ${money(o.reader_cents)}</strong> <span class="note">${o.title}</span>
+  ${o.complaint ? html`<p role="alert">The writer complained. Check before paying.</p>` : ''}
+  ${o.account ? html`<p class="pre">${o.account.name}\n${o.account.number}\n${o.account.bank}, ${o.account.country}</p><p class="note">Details last saved ${day(o.account.updated_at)}</p>` : html`<p class="note">No bank details yet.</p>`}
+  <form method="post" action="/admin/money"><input type="hidden" name="id" value="${o.id}"><label>Flutterwave reference<input name="ref" maxlength="100" required></label><button name="action" value="paid_out">Mark as paid</button></form></div>`)}
+${refunds.length === 0 ? '' : html`<h2>Refunds that did not go through (${refunds.length})</h2>
+${refunds.map((f) => html`<div class="card"><strong>${money(f.amount_cents)}</strong> <span class="note">${f.title} · payment ${f.tx_id}</span>
+  <p class="note">Check Flutterwave first. Refund it there if it has not been sent.</p>
+  <form method="post" action="/admin/money"><input type="hidden" name="id" value="${f.tx_id}"><label>Flutterwave reference<input name="ref" maxlength="100" required></label><button name="action" value="refunded">Mark as refunded</button></form></div>`)}`}`;
+
 export const orderAdmin = (list) => html`<h2>Report orders to look at (${list.length})</h2>
 ${list.map((o) => html`<div class="card"><strong>${o.title}</strong> <span class="note">${TYPES[o.type].name} · ${o.reader_name} · ${STATUS[o.status]}</span>
   ${o.complaint ? html`<p role="alert"><strong>Complaint:</strong> ${o.complaint}</p>` : ''}
-  ${['declined', 'cancelled'].includes(o.status) ? html`<p class="note">Refund due: ${money(o.price_cents)}</p>` : ''}
   ${o.status === 'submitted' ? html`<details><summary>Read the report</summary>${reportView(o)}</details>
     <form method="post" action="/admin/orders/${o.id}"><button name="action" value="deliver">Deliver to writer</button></form>
     <details><summary>Send back</summary><form method="post" action="/admin/orders/${o.id}"><label>What needs changing<input name="note" maxlength="500" required></label><button name="action" value="return" class="plain">Send back</button></form></details>` : ''}

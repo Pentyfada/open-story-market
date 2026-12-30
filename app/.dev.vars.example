@@ -13,5 +13,8 @@ DIDIT_WORKFLOW_ID=
 CF_ACCOUNT_ID=
 RTK_APP_ID=
 RTK_API_TOKEN=
-# Opens report ordering with pretend payments. Testing only.
+# Report ordering. "simulated" takes no money; "test" uses your Flutterwave test keys.
 PAYMENTS=simulated
+FLW_SECRET_KEY=
+FLW_SECRET_HASH=
+PAYOUT_KEY=local-only-payout-key

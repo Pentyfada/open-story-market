@@ -2,6 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 import { now } from './auth.js';
 import { sendEmail } from './mail.js';
 import { readReport } from './report-template.js';
+import * as payments from './payments.js';
 
 export const TYPES = {
   quick: { name: 'Quick notes', covers: 'Logline, synopsis and first 10 pages', cents: 1500, days: 5, maxPages: null },
@@ -9,8 +10,8 @@ export const TYPES = {
   full: { name: 'Full report', covers: 'Feature or pilot, up to 130 pages', cents: 6000, days: 10, maxPages: 130 },
 };
 export const money = (cents) => `$${(cents / 100).toFixed(2).replace(/\.00$/, '')}`;
-// Flutterwave is not connected yet. Without this setting nobody can order.
-export const open = (env) => env.PAYMENTS === 'simulated';
+// Without payment settings nobody can order.
+export const open = (env) => payments.mode(env) !== null;
 
 export const get = (db, id) => db.prepare(
   'SELECT o.*, r.name AS reader_name, r.slug AS reader_slug, r.status AS reader_status FROM orders o JOIN readers r ON r.user_id = o.reader_id WHERE o.id = ?'
@@ -23,7 +24,7 @@ export const jobs = async (db, readerId) => (await db.prepare(
 ).bind(readerId).all()).results;
 export const forStaff = async (db) => (await db.prepare(
   `SELECT o.*, r.name AS reader_name FROM orders o JOIN readers r ON r.user_id = o.reader_id
-   WHERE o.status = 'submitted' OR o.complaint <> '' OR (o.status IN ('declined','cancelled') AND o.paid_at IS NOT NULL) ORDER BY created_at LIMIT 100`
+   WHERE o.status = 'submitted' OR o.complaint <> '' ORDER BY created_at LIMIT 100`
 ).all()).results;
 
 /** Shown only once three writers have rated, so one score cannot define a reader. */
@@ -81,12 +82,35 @@ async function move(db, order, from, set, ...values) {
   return Boolean(await db.prepare(`UPDATE orders SET ${set} WHERE id = ? AND status = ? RETURNING id`).bind(...values, order.id, from).first());
 }
 
-export async function pay(env, order, origin) {
+export async function pay(env, order, origin, txId = null) {
   if (!open(env) || order.reader_status !== 'active') return false;
-  const done = await move(env.DB, order, 'awaiting_payment', "status = 'paid', paid_at = ?", now());
+  const done = await move(env.DB, order, 'awaiting_payment', "status = 'paid', paid_at = ?, flw_tx_id = ?", now(), txId);
   if (done) await notify(env, order.reader_id, order, 'New report order', origin);
   return done;
 }
+
+/**
+ * Records a payment Flutterwave confirms. A payment that cannot be used (the order was cancelled,
+ * or was paid already) is sent back.
+ */
+export async function confirmPayment(env, txId, origin) {
+  const tx = await payments.verify(env, txId);
+  const id = String(tx.tx_ref ?? '').split('.')[0];
+  const order = await get(env.DB, id);
+  if (!order || tx.status !== 'successful') return false;
+  const cents = Math.round(Number(tx.amount) * 100);
+  const full = tx.currency === 'USD' && cents >= order.price_cents;
+  if (full && (await pay(env, order, origin, String(tx.id)))) return true;
+  const latest = await get(env.DB, id);
+  if (latest.flw_tx_id === String(tx.id)) return true;
+  // Another currency or a short amount needs a person to look: refunds here are in dollars.
+  if (tx.currency === 'USD') await payments.refund(env, id, String(tx.id), cents);
+  return false;
+}
+
+const giveBack = async (env, order) => {
+  if (order.flw_tx_id) await payments.refund(env, order.id, order.flw_tx_id, order.price_cents);
+};
 
 const startWork = (order) => now() + TYPES[order.type].days * 86400;
 
@@ -107,7 +131,7 @@ export async function goAhead(env, order, origin) {
 
 export async function decline(env, order, origin) {
   const done = await move(env.DB, order, 'paid', "status = 'declined'");
-  if (done) { await dropScript(env, order); await notify(env, order.writer_id, order, 'Your reader declined the order', origin); }
+  if (done) { await giveBack(env, order); await dropScript(env, order); await notify(env, order.writer_id, order, 'Your reader declined the order', origin); }
   return done;
 }
 
@@ -117,6 +141,7 @@ export const mayCancel = (order) => ['awaiting_payment', 'paid', 'conflict'].inc
 
 export async function cancel(env, order, origin) {
   if (!mayCancel(order) || !(await move(env.DB, order, order.status, "status = 'cancelled'"))) return false;
+  await giveBack(env, order);
   await dropScript(env, order);
   if (order.paid_at) await notify(env, order.reader_id, order, 'An order was cancelled', origin);
   return true;

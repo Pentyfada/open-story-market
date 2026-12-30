@@ -23,7 +23,7 @@ const render = (c, title, body, opts = {}, status = 200) =>
 
 app.use('*', async (c, next) => {
   // Refuse form posts sent from other websites.
-  if (c.req.method === 'POST' && c.req.path !== '/webhooks/didit' && c.req.header('origin') !== new URL(c.req.url).origin) {
+  if (c.req.method === 'POST' && !['/webhooks/didit', '/webhooks/flutterwave'].includes(c.req.path) && c.req.header('origin') !== new URL(c.req.url).origin) {
     return c.text('Request refused', 403);
   }
   c.set('user', await auth.userForSession(c.env.DB, getCookie(c, COOKIE)));

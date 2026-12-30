@@ -53,7 +53,15 @@ ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
   <button>Submit test read</button>
 </form>`;
 
-export const readerHome = (reader, { error, values, jobs = [] } = {}) => {
+const payoutForm = ({ account }, error) => html`<div class="card"><h2>Where we pay you</h2>
+${error ? html`<p role="alert">${error}</p>` : ''}
+<p class="note">${account ? `Saved: ${account.bank}, account ending ${account.number.slice(-4)}.` : 'Add your bank details before you accept a job.'} We pay after each report is delivered.</p>
+<details><summary>${account ? 'Change bank details' : 'Add bank details'}</summary><form method="post" action="/reader/payout">
+  <label>Bank<input name="bank" maxlength="100" required></label><label>Country of the bank<input name="country" maxlength="60" required></label>
+  <label>Account number<input name="number" maxlength="40" required autocomplete="off"></label><label>Name on the account<input name="name" maxlength="100" required></label>
+  <button>Save</button></form></details></div>`;
+
+export const readerHome = (reader, { error, values, jobs = [], payout } = {}) => {
   if (canApply(reader)) return html`${reader ? html`<p class="card" role="alert"><strong>Not approved.</strong> ${reader.decision_note} You can apply again.</p>` : ''}${applyForm(values ?? reader, error)}`;
   if (reader.status === 'test') return testForm(values, error);
   if (reader.status === 'offered') return html`<h1>One step left</h1>
@@ -65,6 +73,7 @@ export const readerHome = (reader, { error, values, jobs = [] } = {}) => {
   return html`<h1>Reading</h1><p class="card"><strong>${text}</strong></p>
     ${reader.status === 'active' ? html`<p>Your booking link is your public profile:</p><p><a href="/readers/${reader.slug}">View my profile</a></p>${shareButton(`/readers/${reader.slug}?ref=link`, `${reader.name}, vetted script reader`)}
     <p class="note">Writers who arrive by the Share button's link count as your own clients.</p>` : ''}
+    ${payout && ['active', 'suspended'].includes(reader.status) ? payoutForm(payout, error) : ''}
     ${jobList(jobs)}`;
 };
 

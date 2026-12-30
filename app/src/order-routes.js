@@ -1,7 +1,9 @@
 import { getCookie } from 'hono/cookie';
 import * as orders from './orders.js';
 import * as views from './order-pages.js';
-import * as readers from './readers.js';
+import { bodyLimit } from 'hono/body-limit';
+import * as payments from './payments.js';
+import * as payouts from './payouts.js';
 import { getStory, listOwn } from './stories.js';
 import { stamp } from './stamp.js';
 import { message } from './pages.js';
@@ -39,8 +41,8 @@ export function orderRoutes(app, render) {
     if (order?.writer_id === me(c)) return order;
     return order?.reader_id === me(c) && order.status !== 'awaiting_payment' ? order : null;
   };
-  const page = (c, order, error, status = 200, values) => render(c, order.title,
-    order.writer_id === me(c) ? views.writerOrder(order, error) : views.readerOrder(order, error, values), {}, status);
+  const page = async (c, order, error, status = 200, values) => render(c, order.title,
+    order.writer_id === me(c) ? views.writerOrder(order, error, payments.mode(c.env)) : views.readerOrder(order, error, values), {}, status);
   app.get('/orders/:id', async (c) => {
     const order = await load(c);
     return order ? page(c, order) : notFound(c);
@@ -56,13 +58,52 @@ export function orderRoutes(app, render) {
     return page(c, await orders.get(c.env.DB, order.id), result || 'That can no longer be done.', result ? 400 : 409, body);
   });
 
-  action('pay', 'writer', (c, o) => orders.pay(c.env, o, origin(c)));
+  app.post('/orders/:id/pay', async (c) => {
+    const order = await load(c);
+    if (!order || order.writer_id !== me(c)) return notFound(c);
+    const mode = payments.mode(c.env);
+    if (!mode || order.status !== 'awaiting_payment' || order.reader_status !== 'active') return page(c, order, 'That can no longer be done.', 409);
+    if (mode === 'simulated') {
+      await orders.pay(c.env, order, origin(c));
+      return c.redirect(`/orders/${order.id}`, 303);
+    }
+    try {
+      const link = await payments.checkout(c.env, order, c.get('user').email, origin(c));
+      return render(c, 'Payment', views.toCheckout(order, link));
+    } catch (e) {
+      console.error(e.message);
+      return page(c, order, 'We could not start the payment. Please try again shortly.', 503);
+    }
+  });
+  // Flutterwave sends the writer back here. The payment is checked with Flutterwave before it counts.
+  app.get('/orders/:id/paid', async (c) => {
+    const order = await load(c);
+    if (!order || order.writer_id !== me(c)) return notFound(c);
+    const txId = c.req.query('transaction_id');
+    if (txId && /^\d+$/.test(txId) && orders.open(c.env)) {
+      try { await orders.confirmPayment(c.env, txId, origin(c)); }
+      catch (e) { console.error(e.message); }
+    }
+    return c.redirect(`/orders/${order.id}`, 303);
+  });
+  app.post('/webhooks/flutterwave', bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
+    if (!(await payments.fromFlutterwave(c.env, c.req.header('verif-hash')))) return c.text('Bad signature', 401);
+    const body = await c.req.json().catch(() => null);
+    const txId = body?.data?.id;
+    if (body?.event !== 'charge.completed' || !Number.isInteger(txId) || !orders.open(c.env)) return c.text('Ignored');
+    try { await orders.confirmPayment(c.env, String(txId), c.env.APP_URL); }
+    catch (e) { console.error(e.message); return c.text('Try again', 503); }
+    return c.text('OK');
+  });
   action('cancel', 'writer', (c, o) => orders.cancel(c.env, o, origin(c)));
   action('continue', 'writer', (c, o) => orders.goAhead(c.env, o, origin(c)));
   action('feedback', 'writer', (c, o, body) => orders.feedback(c.env.DB, o, {
     rating: String(body.rating ?? ''), comment: String(body.comment ?? '').trim().slice(0, 300), complaint: String(body.complaint ?? '').trim().slice(0, 1000),
   }));
-  action('accept', 'reader', (c, o, body) => orders.accept(c.env, o, String(body.conflicts ?? '').trim().slice(0, 300), origin(c)));
+  action('accept', 'reader', async (c, o, body) => {
+    if (payments.mode(c.env) !== 'simulated' && !(await payouts.account(c.env, me(c)))) return 'Add your bank details on your reader page first, so we can pay you.';
+    return orders.accept(c.env, o, String(body.conflicts ?? '').trim().slice(0, 300), origin(c));
+  });
   action('decline', 'reader', (c, o) => orders.decline(c.env, o, origin(c)));
   action('report', 'reader', (c, o, body) => orders.submit(c.env, o, body));
 

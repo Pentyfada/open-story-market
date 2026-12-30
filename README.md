@@ -3,7 +3,7 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 to 5, and parts 1 and 2 of stage 6, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+Stages 1 to 5, and parts 1 to 3 of stage 6, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
 story editor, locked script upload, publishing, story pages, Discover, teaser videos,
 buyer verification with staff review, two-factor sign-in for admin, access requests, NDA signing, a watermarked view-only script viewer
 view logs, live chat, all seven deal stages, email notices and reminders, meeting booking and video rooms, following, the monthly Most Wanted contest, early supporter badges,
@@ -98,7 +98,20 @@ Cloudflare's pricing page (checked 30 December 2026): 10,000 audio/video partici
 - The reader agreement (`app/src/reader-agreement.js`) is a placeholder for a lawyer to replace.
 - The test script (`app/src/test-script.js`) is the same for everyone. Change it if answers start to circulate.
 - Staff judge the samples and test read. Profiles refuse emails, phone numbers and links, but staff should still check the wording.
-- Payment is simulated. `PAYMENTS=simulated` opens ordering and takes no money; never set it on the live site. Flutterwave comes next.
-- Refunds (declined or cancelled after payment) and reader payouts are only recorded. No money moves yet.
+- `PAYMENTS=simulated` opens ordering and takes no money; never set it on the live site.
+- Writers pay Orcupie through Flutterwave. Refunds are sent automatically. Readers are paid **by hand** from the Flutterwave dashboard after delivery, and staff record it under `/admin`.
 - An order keeps its own copy of the script (only the first 10 pages for quick notes) and deletes it on delivery, decline or cancellation.
 - Watermarked viewing discourages copying but cannot stop screenshots.
+
+## Setting up Flutterwave (test mode first)
+
+1. In the Flutterwave dashboard (test mode), copy the secret key (`FLWSECK_TEST-...`). This code uses the v3 API.
+2. Under Settings > Webhooks, set the address to `https://<your app>/webhooks/flutterwave` and choose a long random secret hash.
+3. `wrangler secret put FLW_SECRET_KEY`, `FLW_SECRET_HASH` (the same hash) and `PAYOUT_KEY` (long random value; changing it makes saved bank details unreadable).
+4. Set `PAYMENTS` to `test` in `wrangler.jsonc`, deploy, and place an order with a Flutterwave test card.
+
+Ask Flutterwave before going live: that your account can collect US dollars, and which countries you can pay readers in.
+
+Automatic payouts are not built: Flutterwave only accepts transfer requests from fixed, whitelisted IP addresses, which Workers do not have by default. It would need a small relay with a fixed address.
+
+A lawyer should check holding reader money between payment and payout.
