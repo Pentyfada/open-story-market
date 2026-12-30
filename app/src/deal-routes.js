@@ -10,7 +10,7 @@ import { message } from './pages.js';
 
 // The video screen talks to Cloudflare's video servers and loads its pictures and sounds from them.
 const RTK = 'https://*.realtime.cloudflare.com';
-const VIDEO_CSP = `default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: ${RTK}; media-src 'self' data: blob: ${RTK}; connect-src 'self' ${RTK} wss://*.realtime.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
+const VIDEO_CSP = `default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: ${RTK}; media-src 'self' data: blob: ${RTK}; connect-src 'self' ${RTK} wss://*.realtime.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
 
 export function dealRoutes(app, render) {
   const notFound = (c) => render(c, 'Not found', message('Not found', 'This deal room is not available to you.'), {}, 404);

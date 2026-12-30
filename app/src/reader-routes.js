@@ -1,6 +1,8 @@
+import { setCookie } from 'hono/cookie';
 import * as readers from './readers.js';
 import * as views from './reader-pages.js';
 import { readReport } from './report-template.js';
+import * as orders from './orders.js';
 import { message } from './pages.js';
 
 export function readerRoutes(app, render) {
@@ -10,15 +12,20 @@ export function readerRoutes(app, render) {
   });
   app.get('/readers/:slug', async (c) => {
     const r = await readers.bySlug(c.env.DB, c.req.param('slug'));
+    // Someone who arrives by the reader's own link counts as the reader's client.
+    if (r && c.req.query('ref') === 'link') setCookie(c, 'osm_ref', r.slug, { path: '/', maxAge: 30 * 86400, httpOnly: true, sameSite: 'Lax', secure: new URL(c.req.url).protocol === 'https:' });
     return r
-      ? render(c, r.name, views.profile(r), { description: `Vetted script reader: ${r.genres}.` })
+      ? render(c, r.name, views.profile(r, { open: orders.open(c.env), rating: await orders.rating(c.env.DB, r.slug) }), { description: `Vetted script reader: ${r.genres}.` })
       : render(c, 'Not found', message('Reader not found', 'This profile is not available.'), {}, 404);
   });
 
   const signedIn = async (c, next) => (c.get('user') ? next() : c.redirect('/signup'));
   app.use('/reader', signedIn);
   app.use('/reader/*', signedIn);
-  const show = async (c, extra, status = 200) => render(c, 'Reading', views.readerHome(await readers.get(c.env.DB, c.get('user').id), extra), {}, status);
+  const show = async (c, extra, status = 200) => {
+    const id = c.get('user').id;
+    return render(c, 'Reading', views.readerHome(await readers.get(c.env.DB, id), { ...extra, jobs: await orders.jobs(c.env.DB, id) }), {}, status);
+  };
   app.get('/reader', (c) => show(c));
   app.post('/reader/apply', async (c) => {
     const user = c.get('user');

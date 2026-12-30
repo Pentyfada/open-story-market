@@ -16,6 +16,8 @@
   // Set TURNSTILE_SECRET, RESEND_API_KEY, MFA_KEY, DIDIT_API_KEY, DIDIT_WEBHOOK_SECRET and RTK_API_TOKEN with "wrangler secret put", never in this file.
   "vars": { "TURNSTILE_SITE_KEY": "REPLACE_WITH_SITE_KEY", "DIDIT_WORKFLOW_ID": "",
     "APP_URL": "https://app.your-domain",
+    // Report orders stay closed while this is empty. "simulated" takes no money: testing only, never on the live site.
+    "PAYMENTS": "",
     // Video meetings. RTK_PRESET is a preset name from your RealtimeKit app.
     "CF_ACCOUNT_ID": "", "RTK_APP_ID": "", "RTK_PRESET": "group_call_participant",
     "MAIL_FROM": "Open Story Market <signin@your-domain>" }

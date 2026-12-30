@@ -13,3 +13,5 @@ DIDIT_WORKFLOW_ID=
 CF_ACCOUNT_ID=
 RTK_APP_ID=
 RTK_API_TOKEN=
+# Opens report ordering with pretend payments. Testing only.
+PAYMENTS=simulated

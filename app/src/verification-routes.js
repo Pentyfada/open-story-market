@@ -2,6 +2,8 @@ import { getCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import * as idc from './idcheck.js';
 import * as audience from './audience.js';
+import * as orders from './orders.js';
+import { orderAdmin } from './order-pages.js';
 import * as readers from './readers.js';
 import { readerAdmin } from './reader-pages.js';
 import * as v from './verification.js';
@@ -148,7 +150,7 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
   });
 
   const adminView = async (c, error, status = 200) =>
-    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error, await audience.entered(c.env.DB), readerAdmin(await readers.forReview(c.env.DB))), {}, status);
+    render(c, 'Admin', views.adminPage(await v.pending(c.env.DB), await v.verified(c.env.DB), error, await audience.entered(c.env.DB), readerAdmin(await readers.forReview(c.env.DB)), orderAdmin(await orders.forStaff(c.env.DB))), {}, status);
 
   app.get('/admin', async (c) => ((await hasCode(c)) ? adminView(c) : mfaForm(c)));
   app.post('/admin/readers/:id', async (c) => {
@@ -158,6 +160,12 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
       note: String(body.note ?? '').trim().slice(0, 300),
       scores: [0, 1, 2, 3].map((i) => Number(body[`score${i}`])),
     }, new URL(c.req.url).origin);
+    return error ? adminView(c, error, 400) : c.redirect('/admin', 303);
+  });
+  app.post('/admin/orders/:id', async (c) => {
+    if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
+    const body = await c.req.parseBody();
+    const error = await orders.check(c.env, c.get('user').id, c.req.param('id'), String(body.action), String(body.note ?? '').trim().slice(0, 500), new URL(c.req.url).origin);
     return error ? adminView(c, error, 400) : c.redirect('/admin', 303);
   });
   app.post('/admin/contest/:id', async (c) => {

@@ -4,6 +4,7 @@ import { AREAS, PARTS, VERDICTS } from './report-template.js';
 import { TEST_SCRIPT } from './test-script.js';
 import { readerAgreement } from './reader-agreement.js';
 import { SCORES, canApply } from './readers.js';
+import { jobList } from './order-pages.js';
 import { shareButton } from './audience-pages.js';
 
 const card = (r) => html`<div class="card"><a href="/readers/${r.slug}"><strong>${r.name}</strong></a> <span class="by">Vetted reader</span>
@@ -16,12 +17,13 @@ export const directory = (list, genre) => html`
 ${list.length === 0 ? html`<p class="card">No vetted readers yet.</p>` : list.map(card)}
 <p><a href="/reader">Do you read scripts? Apply to be a reader</a></p>`;
 
-export const profile = (r) => html`
+export const profile = (r, { open, rating } = {}) => html`
 <p><a href="/readers">All readers</a></p>
 <h1>${r.name}</h1><p><span class="by">Vetted reader</span></p>
 <p class="note">${r.genres} · ${r.languages}</p><p class="pre">${r.experience}</p>
-<p class="card">Report ordering opens soon.</p>
-${shareButton(`/readers/${r.slug}`, `${r.name}, vetted script reader`)}`;
+${rating ? html`<p><strong>${rating.average} out of 5</strong> <span class="note">from ${rating.count} writers</span></p>` : ''}
+${open ? html`<p class="card"><a href="/orders/new?reader=${r.slug}">Order a report</a></p>` : html`<p class="card">Report ordering opens soon.</p>`}
+${shareButton(`/readers/${r.slug}?ref=link`, `${r.name}, vetted script reader`)}`;
 
 const applyForm = (v, error) => html`
 <h1>Apply to be a reader</h1>
@@ -51,7 +53,7 @@ ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
   <button>Submit test read</button>
 </form>`;
 
-export const readerHome = (reader, { error, values } = {}) => {
+export const readerHome = (reader, { error, values, jobs = [] } = {}) => {
   if (canApply(reader)) return html`${reader ? html`<p class="card" role="alert"><strong>Not approved.</strong> ${reader.decision_note} You can apply again.</p>` : ''}${applyForm(values ?? reader, error)}`;
   if (reader.status === 'test') return testForm(values, error);
   if (reader.status === 'offered') return html`<h1>One step left</h1>
@@ -61,8 +63,9 @@ export const readerHome = (reader, { error, values } = {}) => {
     <label class="tick"><input type="checkbox" name="agreed" value="yes" required> I agree to this agreement</label><button>Sign and join</button></form>`;
   const text = { applied: 'Your application is being reviewed.', submitted: 'Your test read is being scored.', active: 'You are a vetted reader.', suspended: `Your profile is paused. ${reader.decision_note}` }[reader.status];
   return html`<h1>Reading</h1><p class="card"><strong>${text}</strong></p>
-    ${reader.status === 'active' ? html`<p>Your booking link is your public profile:</p><p><a href="/readers/${reader.slug}">View my profile</a></p>${shareButton(`/readers/${reader.slug}`, `${reader.name}, vetted script reader`)}
-    <p class="note">Report orders open soon.</p>` : ''}`;
+    ${reader.status === 'active' ? html`<p>Your booking link is your public profile:</p><p><a href="/readers/${reader.slug}">View my profile</a></p>${shareButton(`/readers/${reader.slug}?ref=link`, `${reader.name}, vetted script reader`)}
+    <p class="note">Writers who arrive by the Share button's link count as your own clients.</p>` : ''}
+    ${jobList(jobs)}`;
 };
 
 const testAnswers = (json) => {

@@ -6,6 +6,7 @@ import { sendSignInLink } from './mail.js';
 import { audienceRoutes } from './audience-routes.js';
 import { myStoriesBackedOrFollowed, interest } from './audience.js';
 import { backedPage } from './audience-pages.js';
+import { orderRoutes } from './order-routes.js';
 import { readerRoutes } from './reader-routes.js';
 import { dealRoutes } from './deal-routes.js';
 import { storyRoutes } from './story-routes.js';
@@ -30,7 +31,7 @@ app.use('*', async (c, next) => {
   if (c.res.status === 101) return; // chat connection: its headers cannot be changed
   // The video page sets its own, wider rule.
   if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy',
-    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://challenges.cloudflare.com; worker-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self' https://verify.didit.me; frame-ancestors 'none'; base-uri 'none'");
+    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://challenges.cloudflare.com; worker-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self' https://verify.didit.me; frame-ancestors 'none'; base-uri 'none'");
   c.header('X-Content-Type-Options', 'nosniff');
   // Must not be 'no-referrer': browsers then send 'Origin: null' on our own forms, which the check above refuses.
   c.header('Referrer-Policy', 'same-origin');
@@ -115,6 +116,7 @@ app.get('/account', (c) => {
 storyRoutes(app, render);
 audienceRoutes(app, render);
 readerRoutes(app, render);
+orderRoutes(app, render);
 dealRoutes(app, render);
 verificationRoutes(app, render, { cookieName: COOKIE, isLocal });
 

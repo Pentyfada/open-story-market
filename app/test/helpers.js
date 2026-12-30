@@ -3,7 +3,7 @@ import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.js';
 
 export const ORIGIN = 'http://localhost';
-const TABLES = ['reader_agreements', 'readers', 'outbox', 'story_updates', 'follows', 'votes', 'winners', 'search_counts', 'bookings', 'call_participants', 'call_rooms', 'messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
+const TABLES = ['orders', 'reader_agreements', 'readers', 'outbox', 'story_updates', 'follows', 'votes', 'winners', 'search_counts', 'bookings', 'call_participants', 'call_rooms', 'messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
 
 export async function setup() {
   const proxy = await getPlatformProxy({ persist: false });
@@ -33,7 +33,7 @@ export async function setup() {
     ? Response.json({ success: init.body.get('response') === 'human' })
     : String(url).startsWith('https://verification.didit.me/') ? didit.handle(String(url), init) : realFetch(url, init);
 
-  const get = (path, cookie) => app.request(ORIGIN + path, { headers: cookie ? { cookie } : {} }, env);
+  const get = (path, cookie, headers = {}) => app.request(ORIGIN + path, { headers: { ...headers, ...(cookie ? { cookie } : {}) } }, env);
   const post = (path, fields, { cookie, origin = ORIGIN, base = ORIGIN } = {}) => {
     const multipart = fields instanceof FormData;
     return app.request(base + path, {

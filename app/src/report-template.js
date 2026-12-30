@@ -10,15 +10,19 @@ export const PARTS = [
   ['next', 'Next steps', 'A short, encouraging action list.', 1000],
 ];
 
+// Quick notes use the first four parts and the next steps: no market fit, scores or verdict.
+export const partsFor = (type) => (type === 'quick' ? PARTS.filter(([key]) => key !== 'market') : PARTS);
+
 /** Returns { report } or { error }. */
-export function readReport(body) {
+export function readReport(body, type = 'full') {
   const report = { scores: [], conflicts: String(body.conflicts ?? '').trim().slice(0, 300) };
-  for (const [key, label, , max] of PARTS) {
+  for (const [key, label, , max] of partsFor(type)) {
     report[key] = String(body[key] ?? '').trim();
     if (!report[key]) return { error: `Fill in: ${label}.` };
     if (report[key].length > max) return { error: `${label} is too long.` };
   }
   if (report.summary.split(/\s+/).length > 200) return { error: 'Keep the summary to 200 words.' };
+  if (type === 'quick') return { report };
   for (let i = 0; i < AREAS.length; i++) {
     const score = Number(body[`score${i}`]);
     const comment = String(body[`comment${i}`] ?? '').trim().slice(0, 300);
