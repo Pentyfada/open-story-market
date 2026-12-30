@@ -6,6 +6,7 @@ import { sendSignInLink } from './mail.js';
 import { audienceRoutes } from './audience-routes.js';
 import { myStoriesBackedOrFollowed, interest } from './audience.js';
 import { backedPage } from './audience-pages.js';
+import { eventRoutes } from './event-routes.js';
 import { safetyRoutes } from './safety-routes.js';
 import { alertStaff } from './alerts.js';
 import * as guides from './guide-pages.js';
@@ -139,6 +140,7 @@ readerRoutes(app, render);
 orderRoutes(app, render);
 gigRoutes(app, render);
 premiumRoutes(app, render);
+eventRoutes(app, render);
 dealRoutes(app, render);
 verificationRoutes(app, render, { cookieName: COOKIE, isLocal });
 

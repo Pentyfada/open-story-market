@@ -143,3 +143,11 @@ A lawyer should check holding reader money between payment and payout.
 - Signed-in people can report a published story. Staff take down, dismiss or restore under `/admin`. A taken-down story cannot be published and its script cannot be viewed in deal rooms.
 - `ALERT_EMAIL` gets an email for reports, site errors and a failed daily job, at most one an hour for each.
 - Account deletion is refused while work or money is open. Payment records, signatures, view logs and work delivered to a client are kept.
+
+## Annual event (stage 8)
+
+- `/event`. Free entry until 31 August 2027, 3 entries for each writer. Dates and prices are in `app/src/event.js`.
+- Staff at `/admin/event`: add judges (existing members), give free passes, select, give awards, set pitch times (UTC), publish results.
+- Judges see no title or writer name. The writer confirms their name is not in the script; nothing checks it.
+- Passes: attendee $10, buyer $50 (verified buyers). Invited people and judges are free.
+- Each live pitch has its own video room, open to the writer and pass holders from 15 minutes before to 1 hour after. Judges get a free pass. Check the RealtimeKit preset and its pricing for a large audience before the event; not yet tried live.

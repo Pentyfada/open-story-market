@@ -2,6 +2,8 @@ import { getCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import * as idc from './idcheck.js';
 import { html } from 'hono/html';
+import * as event from './event.js';
+import { admin as eventAdmin } from './event-pages.js';
 import * as safety from './safety.js';
 import { reportAdmin, reported } from './safety-pages.js';
 import * as audience from './audience.js';
@@ -183,6 +185,13 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
       return error ? adminView(c, error, 400) : c.redirect('/admin', 303);
     });
   }
+  const eventView = async (c, error, status = 200) => render(c, 'Event admin', eventAdmin(await event.forStaff(c.env.DB), error), {}, status);
+  app.get('/admin/event', async (c) => ((await hasCode(c)) ? eventView(c) : mfaForm(c)));
+  app.post('/admin/event', async (c) => {
+    if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
+    const error = await event.manage(c.env, c.get('user').id, await c.req.parseBody(), new URL(c.req.url).origin);
+    return error ? eventView(c, error, 400) : c.redirect('/admin/event', 303);
+  });
   app.post('/admin/readers/:id', async (c) => {
     if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
     const body = await c.req.parseBody();

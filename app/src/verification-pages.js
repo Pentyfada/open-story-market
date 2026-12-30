@@ -67,6 +67,7 @@ ${list.map((s) => html`<div class="card"><a href="/stories/${s.id}"><strong>${s.
 
 export const adminPage = (pending, verified, error, entries = [], readerList = '', orderList = '') => html`
 <h1>Admin</h1>
+<p class="card"><a href="/admin/event">Annual event: judges, entries and results</a></p>
 ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
 <h2>Buyers waiting for review (${pending.length})</h2>
 ${pending.length === 0 ? html`<p class="card">Nobody is waiting.</p>` : ''}

@@ -1,7 +1,7 @@
 // Video meetings with Cloudflare RealtimeKit. No recording is made.
 export const configured = (env) => Boolean(env.CF_ACCOUNT_ID && env.RTK_APP_ID && env.RTK_API_TOKEN);
 
-async function call(env, method, path, body) {
+export async function call(env, method, path, body) {
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/realtime/kit/${env.RTK_APP_ID}${path}`, {
     method,
     headers: { authorization: `Bearer ${env.RTK_API_TOKEN}`, 'content-type': 'application/json' },

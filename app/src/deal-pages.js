@@ -50,8 +50,8 @@ const meeting = (d, userId, booking, videoReady) => {
   ${raw('<script type="module" src="/times.js"></script>')}`;
 };
 
-export const callPage = (d, token) => html`
-<p><a href="/deals/${d.id}">Back to the deal room</a></p>
+export const callPage = (d, token, back) => html`
+<p><a href="${back ?? `/deals/${d.id}`}">${back ? 'Back' : 'Back to the deal room'}</a></p>
 <h1>${d.title}</h1>
 <p class="note" id="status">Opening the video room…</p>
 <div id="call" data-token="${token}"></div>

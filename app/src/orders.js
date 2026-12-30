@@ -6,6 +6,7 @@ import * as payments from './payments.js';
 import * as gigs from './gigs.js';
 import * as stages from './gig-stages.js';
 import * as premium from './premium.js';
+import * as event from './event.js';
 
 export const TYPES = {
   quick: { name: 'Quick notes', covers: 'Logline, synopsis and first 10 pages', cents: 1500, days: 5, maxPages: null },
@@ -100,6 +101,7 @@ export async function confirmPayment(env, txId, origin) {
   const tx = await payments.verify(env, txId);
   const id = String(tx.tx_ref ?? '').split('.')[0];
   if (tx.status !== 'successful') return false;
+  if (id.startsWith('evt-')) return event.confirmPayment(env, id, tx);
   if (id.startsWith('pre-')) return premium.confirmPayment(env, id, tx);
   if (id.startsWith('stg-')) return stages.confirmPayment(env, id, tx, origin);
   if (id.startsWith('gig-')) return gigs.confirmPayment(env, id, tx, origin);

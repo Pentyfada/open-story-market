@@ -115,6 +115,7 @@ export const message = (title, text) => html`<h1>${title}</h1><p>${text}</p><p><
 export const accountPage = (user) => html`
 <h1>Your account</h1>
 <p class="note">${user.email} · <a href="/account/delete">Delete account</a></p>
+<p class="card"><a href="/event">Annual event, December 2027</a></p>
 <p class="card"><a href="/guides">Writing guides</a></p>
 <p class="card"><a href="/viewer">Stories you backed or follow</a></p>
 <p class="card"><a href="/insights">What is wanted, by genre</a></p>

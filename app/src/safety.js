@@ -67,12 +67,15 @@ export async function deleteAccount(env, user) {
   if ((await blockers(db, user)).length) return false;
   const { results } = await db.prepare(`SELECT script_key AS k FROM stories WHERE owner_id = ?1 AND script_key IS NOT NULL
     UNION SELECT script_key FROM orders WHERE writer_id = ?1 AND script_key IS NOT NULL
+    UNION SELECT script_key FROM event_entries WHERE writer_id = ?1 AND status <> 'withdrawn'
     UNION SELECT s.file_key FROM gig_stages s JOIN gigs g ON g.id = s.gig_id WHERE g.client_id = ?1 AND s.file_key IS NOT NULL`).bind(user.id).all();
   await db.batch([
     "UPDATE orders SET title = 'Deleted', logline = '', synopsis = '', report = NULL, script_key = NULL, rating_comment = '', complaint = '', status = CASE status WHEN 'awaiting_payment' THEN 'cancelled' ELSE status END WHERE writer_id = ?1",
     "UPDATE gigs SET pitch = '', details = '', status = CASE status WHEN 'awaiting_fee' THEN 'cancelled' ELSE status END WHERE client_id = ?1",
     'DELETE FROM gig_profiles WHERE user_id = ?1',
     'DELETE FROM ai_checks WHERE user_id = ?1',
+    'DELETE FROM scores WHERE judge_id = ?1 OR entry_n IN (SELECT n FROM event_entries WHERE writer_id = ?1)',
+    'DELETE FROM event_entries WHERE writer_id = ?1',
     'DELETE FROM login_tokens WHERE email = (SELECT email FROM users WHERE id = ?1)',
     'DELETE FROM users WHERE id = ?1',
   ].map((sql) => db.prepare(sql).bind(user.id)));
