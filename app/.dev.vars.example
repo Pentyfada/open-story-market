@@ -9,3 +9,7 @@ MFA_KEY=local-only-key
 DIDIT_API_KEY=
 DIDIT_WEBHOOK_SECRET=
 DIDIT_WORKFLOW_ID=
+# Video meetings (Cloudflare RealtimeKit).
+CF_ACCOUNT_ID=
+RTK_APP_ID=
+RTK_API_TOKEN=

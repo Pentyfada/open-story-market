@@ -24,7 +24,8 @@ app.use('*', async (c, next) => {
   c.set('user', await auth.userForSession(c.env.DB, getCookie(c, COOKIE)));
   await next();
   if (c.res.status === 101) return; // chat connection: its headers cannot be changed
-  c.header('Content-Security-Policy',
+  // The video page sets its own, wider rule.
+  if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy',
     "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' https://challenges.cloudflare.com; worker-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self' https://verify.didit.me; frame-ancestors 'none'; base-uri 'none'");
   c.header('X-Content-Type-Options', 'nosniff');
   // Must not be 'no-referrer': browsers then send 'Origin: null' on our own forms, which the check above refuses.

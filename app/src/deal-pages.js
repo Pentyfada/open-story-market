@@ -1,5 +1,6 @@
 import { html, raw } from 'hono/html';
 import { isOpen, hasChat, canPost, MAX_MESSAGE } from './deals.js';
+import { utc } from './bookings.js';
 
 const when = (t) => new Date(t * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 const LABELS = { requested: 'Waiting for the writer', accepted: 'Waiting for the NDA', reviewing: 'Reviewing', meeting: 'Meeting', terms: 'Discussing terms', offer: 'Offer made', agreed: 'Agreed', declined: 'Declined', closed: 'Closed' };
@@ -31,13 +32,38 @@ ${canPost(d) ? html`<form id="send" method="post" action="/deals/${d.id}/message
   <label>Message<textarea name="body" rows="3" maxlength="${MAX_MESSAGE}" required></textarea></label><button>Send</button></form>
 ${raw('<script type="module" src="/chat.js"></script>')}` : ''}`;
 
+const at = (t) => html`<time datetime="${new Date(t * 1000).toISOString()}">${utc(t)}</time>`;
+const meeting = (d, userId, booking, videoReady) => {
+  const post = (path, text, cls = '') => html`<form method="post" action="/deals/${d.id}/${path}">${booking ? html`<input type="hidden" name="at" value="${booking.at}">` : ''}<button class="${cls}">${text}</button></form>`;
+  return html`<div class="card"><h2>Video meeting</h2>
+  ${booking ? html`<p><strong>${booking.confirmed ? 'Booked' : booking.proposed_by === userId ? 'You proposed' : 'They proposed'}:</strong> ${at(booking.at)}</p>
+    ${!booking.confirmed && booking.proposed_by !== userId ? post('booking/confirm', 'Confirm this time') : ''}
+    ${post('booking/cancel', 'Cancel this time', 'plain')}` : ''}
+  <details><summary>${booking ? 'Propose another time' : 'Book a video meeting'}</summary>
+    <form id="book" method="post" action="/deals/${d.id}/booking">
+      <label>Date and time, in <span id="zone">UTC</span><input type="datetime-local" name="time" required></label>
+      <input type="hidden" name="offset" value="0"><button>Propose</button></form></details>
+  ${videoReady
+    ? html`<form method="post" action="/deals/${d.id}/call"><button>Join video room</button></form><p class="note">Meetings are not recorded. Do not record one without the other side's agreement.</p>`
+    : html`<p class="note">Video is not set up yet.</p>`}
+  </div>
+  ${raw('<script type="module" src="/times.js"></script>')}`;
+};
+
+export const callPage = (d, token) => html`
+<p><a href="/deals/${d.id}">Back to the deal room</a></p>
+<h1>${d.title}</h1>
+<p class="note" id="status">Opening the video room…</p>
+<div id="call" data-token="${token}"></div>
+${raw('<script src="/vendor/rtk-core.js"></script><script src="/vendor/rtk-ui.js"></script><script type="module" src="/call.js"></script>')}`;
+
 export const dealList = (deals, userId) => html`
 <h1>Deal rooms</h1>
 ${deals.length === 0 ? html`<p class="card">No requests yet.</p>` : ''}
 ${deals.map((d) => html`<div class="card"><a href="/deals/${d.id}"><strong>${d.title}</strong></a>
   <div class="note">${d.writer_id === userId ? who(d) : 'Your request'}</div><div class="note">${label(d)}</div></div>`)}`;
 
-export const dealPage = (d, { userId, signed, views, agreement, error, messages }) => {
+export const dealPage = (d, { userId, signed, views, agreement, error, messages, booking, videoReady }) => {
   const writer = d.writer_id === userId;
   return html`
 <p><a href="/deals">Back to Deal rooms</a></p>
@@ -68,6 +94,7 @@ ${signed && hasChat(d) && d.stage !== 'closed' ? html`${nextStep(d, writer)}<div
     : writer ? html`<p>The buyer can read it here.</p>`
     : html`<a class="btn" href="/deals/${d.id}/script">Open</a>`}</div>` : ''}
 
+${messages && canPost(d) ? meeting(d, userId, booking, videoReady) : ''}
 ${messages ? chat(d, userId, messages) : ''}
 
 ${signed ? html`<details><summary>Read the signed NDA</summary><div class="card"><p class="pre">${signed.agreement}</p><p class="note">Signed by ${signed.signed_name}, ${when(signed.signed_at)}</p></div></details>` : ''}

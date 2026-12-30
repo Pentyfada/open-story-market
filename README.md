@@ -3,10 +3,10 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 to 3, and parts 1 and 2 of stage 4, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+Stages 1 to 4 of the build plan: sign-up, sign-in by emailed link, roles, bot check,
 story editor, locked script upload, publishing, story pages, Discover, teaser videos,
 buyer verification with staff review, two-factor sign-in for admin, access requests, NDA signing, a watermarked view-only script viewer
-view logs, live chat, all seven deal stages, email notices and reminders.
+view logs, live chat, all seven deal stages, email notices and reminders, meeting booking and video rooms.
 
 ## Run on your own computer
     cd app
@@ -70,4 +70,15 @@ Never put these keys in the code or in a chat.
 - Set `APP_URL` in `app/wrangler.jsonc` to the app's address: reminder emails link to it.
 - Emails hold the story title and a link, never messages or script text.
 - There is no way yet to switch emails off. Add one before launch.
-- Video meetings are not built yet. Neither is starting a new story linked to an agreed adaptation.
+- Starting a new story linked to an agreed adaptation is not built.
+- The video screen has only been tested against a stand-in service. Before launch, hold a real call on two phones and check the browser console for blocked addresses (`VIDEO_CSP` in `app/src/deal-routes.js`).
+- Meetings are not recorded. Closing a room removes both people from its video room; it may not end a call already in progress.
+- `npm audit` reports a moderate `uuid` advisory inside `@cloudflare/realtimekit`; check for a newer version before launch.
+
+## Set up video meetings
+
+1. In the Cloudflare dashboard, create a RealtimeKit app. Put your account ID and the app ID in `app/wrangler.jsonc`.
+2. Check the preset name matches `RTK_PRESET`. The preset should not allow recording.
+3. Create an API token with Realtime permission only, then `npx wrangler secret put RTK_API_TOKEN`.
+
+Cloudflare's pricing page (checked 30 December 2026): 10,000 audio/video participant minutes a month included, then $0.002 a minute.

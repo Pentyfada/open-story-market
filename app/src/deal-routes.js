@@ -1,10 +1,16 @@
 import * as deals from './deals.js';
 import { tell } from './notify.js';
+import * as bookings from './bookings.js';
+import * as video from './video.js';
 import { isVerifiedBuyer } from './stories.js';
 import * as views from './deal-pages.js';
 import { getStory } from './stories.js';
 import { stamp } from './stamp.js';
 import { message } from './pages.js';
+
+// The video screen talks to Cloudflare's video servers and loads its pictures and sounds from them.
+const RTK = 'https://*.realtime.cloudflare.com';
+const VIDEO_CSP = `default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: ${RTK}; media-src 'self' data: blob: ${RTK}; connect-src 'self' ${RTK} wss://*.realtime.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`;
 
 export function dealRoutes(app, render) {
   const notFound = (c) => render(c, 'Not found', message('Not found', 'This deal room is not available to you.'), {}, 404);
@@ -23,6 +29,8 @@ export function dealRoutes(app, render) {
   };
 
   const page = async (c, deal, error, status = 200) => render(c, deal.title, views.dealPage(deal, {
+    booking: await bookings.get(c.env.DB, deal.id),
+    videoReady: video.configured(c.env),
     messages: deals.hasChat(deal) && (await deals.signature(c.env.DB, deal.id)) && (await allowed(c, deal)) ? await deals.messages(c.env.DB, deal.id) : null,
     userId: c.get('user').id,
     signed: await deals.signature(c.env.DB, deal.id),
@@ -82,6 +90,8 @@ export function dealRoutes(app, render) {
     if (deals.isOpen(deal)) {
       await tell(c.env, other(c, deal), deal, 'A deal room was closed', origin(c));
       await poke(c, deal);
+      await bookings.cancel(c.env.DB, deal);
+      await video.removeEveryone(c.env, deal.id);
     }
     return back(c, deal);
   });
@@ -119,6 +129,54 @@ export function dealRoutes(app, render) {
     const deal = await load(c);
     if (!deal || !deals.canPost(deal) || !(await allowed(c, deal))) return notFound(c);
     return c.env.CHAT.get(c.env.CHAT.idFromName(deal.id)).fetch(c.req.raw);
+  });
+
+  // Booking and video open with the chat: after the NDA, while the room is open.
+  const talking = async (c) => {
+    const deal = await load(c);
+    return deal && deals.canPost(deal) && (await allowed(c, deal)) && (await deals.signature(c.env.DB, deal.id)) ? deal : null;
+  };
+  app.post('/deals/:id/booking', async (c) => {
+    const deal = await talking(c);
+    if (!deal) return notFound(c);
+    const { time = '', offset = 0 } = await c.req.parseBody();
+    const at = bookings.readTime(String(time), offset);
+    if (!at) return page(c, deal, 'Choose a time in the future, within a year.', 400);
+    await bookings.propose(c.env.DB, deal, c.get('user').id, at);
+    await tell(c.env, other(c, deal), deal, `Meeting proposed for ${bookings.utc(at)}`, origin(c));
+    return back(c, deal);
+  });
+  app.post('/deals/:id/booking/confirm', async (c) => {
+    const deal = await talking(c);
+    if (!deal) return notFound(c);
+    const at = Number((await c.req.parseBody()).at);
+    if (!(await bookings.confirm(c.env.DB, deal, c.get('user').id, at))) return page(c, deal, 'That time has changed. Look again.', 409);
+    await tell(c.env, other(c, deal), deal, `Meeting confirmed for ${bookings.utc(at)}`, origin(c));
+    return back(c, deal);
+  });
+  app.post('/deals/:id/booking/cancel', async (c) => {
+    const deal = await talking(c);
+    if (!deal) return notFound(c);
+    if (await bookings.get(c.env.DB, deal.id)) {
+      await bookings.cancel(c.env.DB, deal);
+      await tell(c.env, other(c, deal), deal, 'The meeting time was cancelled', origin(c));
+    }
+    return back(c, deal);
+  });
+  app.post('/deals/:id/call', async (c) => {
+    const deal = await talking(c);
+    if (!deal) return notFound(c);
+    if (!video.configured(c.env)) return page(c, deal, 'Video is not set up yet.', 503);
+    const user = c.get('user');
+    let token;
+    try {
+      token = await video.joinToken(c.env, deal, user.id, user.id === deal.writer_id ? deal.writer_name : deal.buyer_name);
+    } catch (e) {
+      console.error(e.message);
+      return page(c, deal, 'We could not open the video room. Please try again shortly.', 503);
+    }
+    c.header('Content-Security-Policy', VIDEO_CSP);
+    return render(c, deal.title, views.callPage(deal, token));
   });
 
   app.get('/deals/:id/script', async (c) => {
