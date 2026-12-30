@@ -6,6 +6,7 @@ import { sendSignInLink } from './mail.js';
 import { audienceRoutes } from './audience-routes.js';
 import { myStoriesBackedOrFollowed, interest } from './audience.js';
 import { backedPage } from './audience-pages.js';
+import * as guides from './guide-pages.js';
 import { premiumRoutes } from './premium-routes.js';
 import { gigRoutes } from './gig-routes.js';
 import { orderRoutes } from './order-routes.js';
@@ -121,6 +122,12 @@ app.post('/account/roles', async (c) => {
   const { role } = await c.req.parseBody();
   if (['writer', 'buyer', 'viewer'].includes(role)) await c.env.DB.prepare('INSERT OR IGNORE INTO user_roles (user_id, role) VALUES (?, ?)').bind(user.id, role).run();
   return c.redirect('/account', 303);
+});
+
+app.get('/guides', (c) => render(c, 'Writing guides', guides.index()));
+app.get('/guides/:id', (c) => {
+  const g = Object.hasOwn(guides.GUIDES, c.req.param('id')) && guides.GUIDES[c.req.param('id')];
+  return g ? render(c, `${g.name} guide`, guides.guide(g)) : c.notFound();
 });
 
 storyRoutes(app, render);

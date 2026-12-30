@@ -25,6 +25,7 @@ export const editor = (s, error) => html`
 <p><a href="/writer">Back to My stories</a></p>
 <h1>${s?.id ? 'Edit story' : 'Add a story'}</h1>
 ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
+<p class="note">Need help? <a href="/guides" target="_blank" rel="noopener">Free writing guides</a> open in a new tab.</p>
 <form method="post" action="${s?.id ? `/writer/stories/${s.id}` : '/writer/stories'}" enctype="multipart/form-data">
   <label>Title<input name="title" required maxlength="120" value="${s?.title ?? ''}"></label>
   <label>Format<select name="format">${options(FORMATS, s?.format)}</select></label>
