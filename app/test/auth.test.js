@@ -1,44 +1,12 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { getPlatformProxy } from 'wrangler';
-import app from '../src/index.js';
+import { setup, signupFields, tokenIn, join as joinWith } from './helpers.js';
 
-const ORIGIN = 'http://localhost';
-let proxy, env;
-const realFetch = globalThis.fetch;
-
-before(async () => {
-  proxy = await getPlatformProxy({ persist: false });
-  env = { DB: proxy.env.DB, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret', DEV_SHOW_LINK: '1' };
-  const sql = readFileSync(new URL('../migrations/0001_accounts.sql', import.meta.url), 'utf8');
-  for (const statement of sql.split(';').map((s) => s.trim()).filter(Boolean)) await env.DB.prepare(statement).run();
-  // Stand in for Turnstile: only the answer "human" passes.
-  globalThis.fetch = async (url, init) => String(url).includes('siteverify')
-    ? Response.json({ success: init.body.get('response') === 'human' })
-    : realFetch(url, init);
-});
-after(async () => { globalThis.fetch = realFetch; await proxy.dispose(); });
-beforeEach(async () => {
-  for (const t of ['sessions', 'user_roles', 'users', 'login_tokens']) await env.DB.prepare(`DELETE FROM ${t}`).run();
-});
-
-const get = (path, cookie) => app.request(ORIGIN + path, { headers: cookie ? { cookie } : {} }, env);
-const post = (path, fields, { cookie, origin = ORIGIN, useEnv = env, base = ORIGIN } = {}) =>
-  app.request(base + path, {
-    method: 'POST',
-    headers: { origin, 'content-type': 'application/x-www-form-urlencoded', ...(cookie ? { cookie } : {}) },
-    body: new URLSearchParams(fields).toString(),
-  }, useEnv);
-
-const signupFields = (extra) => ({ email: 'ada@example.com', role: 'writer', adult: 'yes', 'cf-turnstile-response': 'human', ...extra });
-const tokenIn = (html) => html.match(/token=([0-9a-f]{64})/)?.[1];
-
-async function join(role = 'writer', email = 'ada@example.com') {
-  const token = tokenIn(await (await post('/signup', signupFields({ role, email }))).text());
-  const res = await post('/auth/verify', { token });
-  return { token, cookie: res.headers.get('set-cookie').split(';')[0] };
-}
+let t, env, get, post;
+const join = (role, email) => joinWith(t, role, email);
+before(async () => { t = await setup(); ({ env, get, post } = t); });
+after(() => t.close());
+beforeEach(() => t.reset());
 
 test('a new writer can sign up and reach only the writer area', async () => {
   const { cookie } = await join('writer');

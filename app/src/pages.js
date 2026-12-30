@@ -14,6 +14,14 @@ label.choice:has(:checked){border-color:#172333}
 label.tick{display:flex;gap:10px;margin:14px 0}
 input[type=email]{width:100%;height:48px;border:1.5px solid #8A90A6;border-radius:10px;padding:0 12px;font:inherit}
 button,.btn{display:block;width:100%;min-height:50px;border:0;border-radius:12px;background:#F2A900;color:#172333;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;margin-top:12px}
+label{display:block;margin:10px 0}
+input:not([type=checkbox],[type=radio]),select,textarea{display:block;width:100%;min-height:48px;border:1.5px solid #8A90A6;border-radius:10px;padding:8px 12px;font:inherit;background:#fff;color:#172333}
+label .note{display:block}
+.teaser{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}
+.pre{white-space:pre-line}
+h2{font-size:18px;margin:4px 0}
+summary{min-height:44px;cursor:pointer}
+.btn{text-align:center;padding:13px;text-decoration:none}
 button.plain{width:auto;min-height:44px;margin:0;background:transparent;text-decoration:underline}
 .card{background:#fff;border-radius:14px;padding:14px;margin:12px 0}
 .note{color:#4A5068;font-size:14px}
@@ -30,9 +38,10 @@ ${turnstile ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/a
 </head><body>
 <header>
   <div><a class="brand" href="/">Open Story Market</a><br><span class="by">by Orcupie Studios</span></div>
+  <nav style="display:flex;gap:14px;align-items:center"><a href="/discover">Discover</a>
   ${user
     ? html`<form method="post" action="/logout"><button class="plain">Sign out</button></form>`
-    : html`<a href="/signin">Sign in</a>`}
+    : html`<a href="/signin">Sign in</a>`}</nav>
 </header>
 <main>${body}</main>
 </body></html>`;
@@ -93,7 +102,6 @@ export const accountPage = (user) => html`
 ${user.roles.map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}`;
 
 const AREAS = {
-  writer: ['My stories', 'Adding stories comes in the next stage.'],
   buyer: ['Projects', 'Your account is not verified yet. Verification comes in stage 3.'],
   viewer: ['Watch and vote', 'Voting opens with Most Wanted.'],
   admin: ['Admin', 'Staff tools arrive with buyer verification.'],

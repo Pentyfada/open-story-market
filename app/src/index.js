@@ -3,6 +3,9 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import * as auth from './auth.js';
 import * as pages from './pages.js';
 import { sendSignInLink } from './mail.js';
+import { storyRoutes } from './story-routes.js';
+import { listOwn } from './stories.js';
+import { myStories } from './story-pages.js';
 
 const COOKIE = 'osm_session';
 const app = new Hono();
@@ -19,7 +22,7 @@ app.use('*', async (c, next) => {
   c.set('user', await auth.userForSession(c.env.DB, getCookie(c, COOKIE)));
   await next();
   c.header('Content-Security-Policy',
-    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('Referrer-Policy', 'no-referrer');
   c.header('Cache-Control', 'no-store');
@@ -91,11 +94,14 @@ app.get('/account', (c) => {
   return user ? render(c, 'Account', pages.accountPage(user)) : c.redirect('/signin');
 });
 
+storyRoutes(app, render);
+
 for (const role of ['writer', 'buyer', 'viewer', 'admin']) {
-  app.get(`/${role}`, (c) => {
+  app.get(`/${role}`, async (c) => {
     const user = c.get('user');
     if (!user) return c.redirect('/signin');
     if (!user.roles.includes(role)) return render(c, 'Not allowed', pages.message('This area is not for your account', 'Sign in with an account that has access.'), {}, 403);
+    if (role === 'writer') return render(c, 'My stories', myStories(await listOwn(c.env.DB, user.id)));
     return render(c, role, pages.areaPage(role));
   });
 }
