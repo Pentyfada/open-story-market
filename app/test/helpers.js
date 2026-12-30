@@ -3,11 +3,12 @@ import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.js';
 
 export const ORIGIN = 'http://localhost';
-const TABLES = ['view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
+const TABLES = ['messages', 'view_log', 'nda_signatures', 'deals', 'id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
 
 export async function setup() {
   const proxy = await getPlatformProxy({ persist: false });
-  const env = { DB: proxy.env.DB, FILES: proxy.env.FILES, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret', DEV_SHOW_LINK: '1', MFA_KEY: 'test-key', DIDIT_API_KEY: 'didit-key', DIDIT_WORKFLOW_ID: 'flow-1', DIDIT_WEBHOOK_SECRET: 'hook-secret' };
+  const env = { DB: proxy.env.DB, FILES: proxy.env.FILES, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret', DEV_SHOW_LINK: '1', MFA_KEY: 'test-key', DIDIT_API_KEY: 'didit-key', DIDIT_WORKFLOW_ID: 'flow-1', DIDIT_WEBHOOK_SECRET: 'hook-secret', RESEND_API_KEY: 'mail-key', APP_URL: 'https://app.example' };
+  const mail = [];
   const didit = fakeDidit();
   const dir = new URL('../migrations/', import.meta.url);
   for (const file of readdirSync(dir).sort()) {
@@ -16,7 +17,9 @@ export async function setup() {
   }
   const realFetch = globalThis.fetch;
   // Stand in for Turnstile: only the answer "human" passes.
-  globalThis.fetch = async (url, init) => String(url).includes('siteverify')
+  globalThis.fetch = async (url, init) => String(url).startsWith('https://api.resend.com/')
+    ? (mail.push(JSON.parse(init.body)), Response.json({ id: 'sent' }))
+    : String(url).includes('siteverify')
     ? Response.json({ success: init.body.get('response') === 'human' })
     : String(url).startsWith('https://verification.didit.me/') ? didit.handle(String(url), init) : realFetch(url, init);
 
@@ -30,8 +33,8 @@ export async function setup() {
     }, env);
   };
   return {
-    env, get, post, didit,
-    async reset() { didit.clear(); for (const t of TABLES) await env.DB.prepare(`DELETE FROM ${t}`).run(); },
+    env, get, post, didit, mail,
+    async reset() { didit.clear(); mail.length = 0; for (const t of TABLES) await env.DB.prepare(`DELETE FROM ${t}`).run(); },
     async close() { globalThis.fetch = realFetch; await proxy.dispose(); },
   };
 }

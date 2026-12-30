@@ -1,4 +1,6 @@
 import * as deals from './deals.js';
+import { tell } from './notify.js';
+import { isVerifiedBuyer } from './stories.js';
 import * as views from './deal-pages.js';
 import { getStory } from './stories.js';
 import { stamp } from './stamp.js';
@@ -11,8 +13,17 @@ export function dealRoutes(app, render) {
   app.use('/deals/*', signedIn);
   const load = (c) => deals.getFor(c.env.DB, c.req.param('id'), c.get('user').id);
   const back = (c, deal) => c.redirect(`/deals/${deal.id}`, 303);
+  const origin = (c) => new URL(c.req.url).origin;
+  const other = (c, deal) => (c.get('user').id === deal.writer_id ? deal.buyer_id : deal.writer_id);
+  // A buyer whose verification was removed can no longer act or read the chat.
+  const allowed = async (c, deal) => deal.writer_id === c.get('user').id || isVerifiedBuyer(c.env.DB, c.get('user'));
+  const poke = async (c, deal) => {
+    try { await c.env.CHAT?.get(c.env.CHAT.idFromName(deal.id)).fetch('https://chat/new', { method: 'POST' }); }
+    catch (e) { console.error(e.message); }
+  };
 
   const page = async (c, deal, error, status = 200) => render(c, deal.title, views.dealPage(deal, {
+    messages: deals.hasChat(deal) && (await deals.signature(c.env.DB, deal.id)) && (await allowed(c, deal)) ? await deals.messages(c.env.DB, deal.id) : null,
     userId: c.get('user').id,
     signed: await deals.signature(c.env.DB, deal.id),
     views: await deals.views(c.env.DB, deal.id),
@@ -25,9 +36,12 @@ export function dealRoutes(app, render) {
     if (!user) return c.redirect('/signin');
     const { message: note = '' } = await c.req.parseBody();
     const result = await deals.request(c.env.DB, user, await getStory(c.env.DB, c.req.param('id')), String(note).trim().slice(0, 500));
-    return result.error
-      ? render(c, 'Not sent', message('Request not sent', result.error), {}, 403)
-      : c.redirect(`/deals/${result.id}`, 303);
+    if (result.error) return render(c, 'Not sent', message('Request not sent', result.error), {}, 403);
+    if (result.created) {
+      const deal = await deals.getFor(c.env.DB, result.id, user.id);
+      await tell(c.env, deal.writer_id, deal, 'New access request', origin(c));
+    }
+    return c.redirect(`/deals/${result.id}`, 303);
   });
 
   app.get('/deals', async (c) => render(c, 'Deal rooms', views.dealList(await deals.listFor(c.env.DB, c.get('user').id), c.get('user').id)));
@@ -42,12 +56,14 @@ export function dealRoutes(app, render) {
     const name = String((await c.req.parseBody()).writer_name ?? '').trim();
     if (name.length < 2 || name.length > 100) return page(c, deal, 'Enter your name.', 400);
     await deals.accept(c.env.DB, deal, name);
+    if (deal.stage === 'requested') await tell(c.env, deal.buyer_id, deal, 'Your request was accepted', origin(c));
     return back(c, deal);
   });
   app.post('/deals/:id/decline', async (c) => {
     const deal = await load(c);
     if (deal?.writer_id !== c.get('user').id) return notFound(c);
     await deals.decline(c.env.DB, deal);
+    if (deal.stage === 'requested') await tell(c.env, deal.buyer_id, deal, 'Your request was declined', origin(c));
     return back(c, deal);
   });
   app.post('/deals/:id/sign', async (c) => {
@@ -55,13 +71,54 @@ export function dealRoutes(app, render) {
     if (deal?.buyer_id !== c.get('user').id) return notFound(c);
     const body = await c.req.parseBody();
     const error = await deals.sign(c.env.DB, deal, String(body.signed_name ?? ''), body.agreed === 'yes');
-    return error ? page(c, deal, error, 400) : back(c, deal);
+    if (error) return page(c, deal, error, 400);
+    await tell(c.env, deal.writer_id, deal, 'The NDA was signed', origin(c));
+    return back(c, deal);
   });
   app.post('/deals/:id/close', async (c) => {
     const deal = await load(c);
     if (!deal) return notFound(c);
     await deals.close(c.env.DB, deal, c.get('user').id);
+    if (deals.isOpen(deal)) {
+      await tell(c.env, other(c, deal), deal, 'A deal room was closed', origin(c));
+      await poke(c, deal);
+    }
     return back(c, deal);
+  });
+
+  app.post('/deals/:id/step', async (c) => {
+    const deal = await load(c);
+    if (!deal || !(await allowed(c, deal))) return notFound(c);
+    const step = String((await c.req.parseBody()).step ?? '');
+    const moved = await deals.advance(c.env.DB, deal, c.get('user').id, step);
+    const now = await load(c);
+    const confirmed = !moved && (now.writer_ok !== deal.writer_ok || now.buyer_ok !== deal.buyer_ok);
+    if (moved) await tell(c.env, other(c, deal), deal, 'A deal moved to a new stage', origin(c));
+    else if (confirmed) await tell(c.env, other(c, deal), deal, 'Your confirmation is needed', origin(c));
+    return back(c, deal);
+  });
+
+  app.get('/deals/:id/messages', async (c) => {
+    const deal = await load(c);
+    if (!deal || !deals.hasChat(deal) || !(await allowed(c, deal)) || !(await deals.signature(c.env.DB, deal.id))) return notFound(c);
+    return c.html(views.messageList(await deals.messages(c.env.DB, deal.id), c.get('user').id));
+  });
+  app.post('/deals/:id/messages', async (c) => {
+    const deal = await load(c);
+    if (!deal || !(await allowed(c, deal))) return notFound(c);
+    const { body = '' } = await c.req.parseBody();
+    const result = await deals.post(c.env.DB, deal, c.get('user').id, String(body));
+    if (result.error) return page(c, deal, result.error, 400);
+    await poke(c, deal);
+    if (result.notify) await tell(c.env, other(c, deal), deal, 'New message', origin(c));
+    return back(c, deal);
+  });
+  app.get('/deals/:id/live', async (c) => {
+    // Another website must not be able to open this connection with our cookie.
+    if (c.req.header('upgrade') !== 'websocket' || c.req.header('origin') !== origin(c)) return c.text('Request refused', 403);
+    const deal = await load(c);
+    if (!deal || !deals.canPost(deal) || !(await allowed(c, deal))) return notFound(c);
+    return c.env.CHAT.get(c.env.CHAT.idFromName(deal.id)).fetch(c.req.raw);
   });
 
   app.get('/deals/:id/script', async (c) => {

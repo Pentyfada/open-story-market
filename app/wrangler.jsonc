@@ -1,7 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "osm-app",
-  "main": "src/index.js",
+  "main": "src/worker.js",
+  // One live chat room for each deal, and a daily check for reminders (08:00 UTC).
+  "durable_objects": { "bindings": [{ "name": "CHAT", "class_name": "ChatRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
+  "triggers": { "crons": ["0 8 * * *"] },
   "compatibility_date": "2026-12-01",
   // Files in public/ (the script viewer) are served as they are.
   "assets": { "directory": "./public" },
@@ -11,5 +15,6 @@
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "osm-files" }],
   // Set TURNSTILE_SECRET, RESEND_API_KEY, MFA_KEY, DIDIT_API_KEY and DIDIT_WEBHOOK_SECRET with "wrangler secret put", never in this file.
   "vars": { "TURNSTILE_SITE_KEY": "REPLACE_WITH_SITE_KEY", "DIDIT_WORKFLOW_ID": "",
+    "APP_URL": "https://app.your-domain",
     "MAIL_FROM": "Open Story Market <signin@your-domain>" }
 }

@@ -1,12 +1,35 @@
 import { html, raw } from 'hono/html';
-import { isOpen } from './deals.js';
+import { isOpen, hasChat, canPost, MAX_MESSAGE } from './deals.js';
 
 const when = (t) => new Date(t * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-const LABELS = { requested: 'Waiting for the writer', accepted: 'Waiting for the NDA', reviewing: 'Reviewing', declined: 'Declined', closed: 'Closed' };
-const STEPS = { requested: 1, accepted: 2, reviewing: 3 };
+const LABELS = { requested: 'Waiting for the writer', accepted: 'Waiting for the NDA', reviewing: 'Reviewing', meeting: 'Meeting', terms: 'Discussing terms', offer: 'Offer made', agreed: 'Agreed', declined: 'Declined', closed: 'Closed' };
+const STEPS = { requested: 1, accepted: 2, reviewing: 3, meeting: 4, terms: 5, offer: 6, agreed: 7 };
 const label = (d) => (STEPS[d.stage] ? `Stage ${STEPS[d.stage]} of 7 · ${LABELS[d.stage]}` : LABELS[d.stage]);
 const isPdf = (d) => d.script_name?.toLowerCase().endsWith('.pdf');
 const who = (d) => [d.buyer_name, d.company, d.buyer_country].filter(Boolean).join(' · ');
+
+const move = (d, step, text) => html`<form method="post" action="/deals/${d.id}/step"><input type="hidden" name="step" value="${step}"><button>${text}</button></form>`;
+const confirm = (d, writer, step, text) => (writer ? d.writer_ok : d.buyer_ok)
+  ? html`<p class="card">You have confirmed. Waiting for the other side.</p>`
+  : html`${(writer ? d.buyer_ok : d.writer_ok) ? html`<p>The other side has confirmed.</p>` : ''}${move(d, step, text)}`;
+const nextStep = (d, writer) => {
+  if (d.stage === 'reviewing') return writer ? html`<p>Next: the buyer asks to meet, or passes.</p>` : html`${move(d, 'meet', 'Ask to meet')}
+    <form method="post" action="/deals/${d.id}/close"><button class="plain">Pass and close</button></form>`;
+  if (d.stage === 'meeting') return html`<p>Arrange a time in the chat. When you have met, you both confirm it.</p>${confirm(d, writer, 'met', 'We have met')}`;
+  if (d.stage === 'terms') return html`<p class="note">Terms are agreed between you. We do not negotiate or hold money.</p>${move(d, 'offer', 'An offer has been made')}`;
+  if (d.stage === 'offer') return html`<p class="note">Agreeing here records progress. It is not a contract: put terms in writing, with legal advice.</p>${confirm(d, writer, 'agreed', 'Mark as agreed')}`;
+  return '';
+};
+
+export const messageList = (messages, userId) => messages.length === 0
+  ? html`<p class="note">No messages yet.</p>`
+  : html`${messages.map((m) => html`<div class="msg${m.sender_id === userId ? ' mine' : ''}"><div class="pre">${m.body}</div><div class="note">${when(m.at)}</div></div>`)}`;
+
+const chat = (d, userId, messages) => html`<h2>Chat</h2>
+<div id="chat" data-src="/deals/${d.id}/messages" data-live="/deals/${d.id}/live">${messageList(messages, userId)}</div>
+${canPost(d) ? html`<form id="send" method="post" action="/deals/${d.id}/messages">
+  <label>Message<textarea name="body" rows="3" maxlength="${MAX_MESSAGE}" required></textarea></label><button>Send</button></form>
+${raw('<script type="module" src="/chat.js"></script>')}` : ''}`;
 
 export const dealList = (deals, userId) => html`
 <h1>Deal rooms</h1>
@@ -14,7 +37,7 @@ ${deals.length === 0 ? html`<p class="card">No requests yet.</p>` : ''}
 ${deals.map((d) => html`<div class="card"><a href="/deals/${d.id}"><strong>${d.title}</strong></a>
   <div class="note">${d.writer_id === userId ? who(d) : 'Your request'}</div><div class="note">${label(d)}</div></div>`)}`;
 
-export const dealPage = (d, { userId, signed, views, agreement, error }) => {
+export const dealPage = (d, { userId, signed, views, agreement, error, messages }) => {
   const writer = d.writer_id === userId;
   return html`
 <p><a href="/deals">Back to Deal rooms</a></p>
@@ -38,12 +61,14 @@ ${d.stage === 'accepted' && !writer ? html`
   <label class="tick"><input type="checkbox" name="agreed" value="yes" required> I agree to this non-disclosure agreement</label>
   <button>Sign</button></form>` : ''}
 
-${d.stage === 'reviewing' ? html`<div class="card"><h2>Full script</h2>
+${signed && hasChat(d) && d.stage !== 'closed' ? html`${nextStep(d, writer)}<div class="card"><h2>Full script</h2>
   <p class="note">View only · watermarked · views logged</p>
   ${!d.script_key ? html`<p>No script has been uploaded yet.</p>`
     : !isPdf(d) ? html`<p>${writer ? 'Your script is a Word file. Upload a PDF so the buyer can read it.' : 'This script is not a PDF yet, so it cannot be shown. The writer needs to upload one.'}</p>`
     : writer ? html`<p>The buyer can read it here.</p>`
     : html`<a class="btn" href="/deals/${d.id}/script">Open</a>`}</div>` : ''}
+
+${messages ? chat(d, userId, messages) : ''}
 
 ${signed ? html`<details><summary>Read the signed NDA</summary><div class="card"><p class="pre">${signed.agreement}</p><p class="note">Signed by ${signed.signed_name}, ${when(signed.signed_at)}</p></div></details>` : ''}
 ${writer && signed ? html`<div class="card"><h2>Views (${views.length})</h2>${views.length === 0 ? html`<p class="note">Not opened yet.</p>` : views.map((v) => html`<div class="note">${when(v.at)}</div>`)}</div>` : ''}

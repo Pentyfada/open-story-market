@@ -27,6 +27,8 @@ summary{min-height:44px;cursor:pointer}
 button.plain{width:auto;min-height:44px;margin:0;background:transparent;text-decoration:underline}
 .card{background:#fff;border-radius:14px;padding:14px;margin:12px 0}
 .note{color:#4A5068;font-size:14px}
+.msg{background:#fff;border:1px solid #DDDDD8;border-radius:12px;padding:10px 12px;margin:8px 32px 8px 0}
+.msg.mine{margin:8px 0 8px 32px;border-color:#F2A900}
 .sheet{background:#fff;margin:10px 0}
 .sheet canvas{display:block;width:100%;pointer-events:none;user-select:none}
 @media print{body{display:none}}

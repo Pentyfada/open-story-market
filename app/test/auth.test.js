@@ -65,7 +65,10 @@ test('forms posted from another website are refused', async () => {
   assert.equal((await post('/signup', signupFields(), { origin: 'https://evil.example' })).status, 403);
 });
 
-test('the test-mode link never shows on a live address', async () => {
+test('the test-mode link never shows on a live address', async (ctx) => {
+  const key = t.env.RESEND_API_KEY;
+  delete t.env.RESEND_API_KEY; // email not set up
+  ctx.after(() => { t.env.RESEND_API_KEY = key; });
   const base = 'https://app.example.com';
   const res = await post('/signup', signupFields(), { base, origin: base });
   assert.equal(res.status, 503); // no email service configured, so it fails instead of showing the link

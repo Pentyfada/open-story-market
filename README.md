@@ -3,10 +3,10 @@
 - `app/`  the platform (Cloudflare Worker, D1 database, R2 file storage)
 - `site/` the public website (static pages)
 
-Stages 1 to 3, and the first part of stage 4, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
+Stages 1 to 3, and parts 1 and 2 of stage 4, of the build plan: sign-up, sign-in by emailed link, roles, bot check,
 story editor, locked script upload, publishing, story pages, Discover, teaser videos,
 buyer verification with staff review, two-factor sign-in for admin, access requests, NDA signing, a watermarked view-only script viewer
-and view logs.
+view logs, live chat, all seven deal stages, email notices and reminders.
 
 ## Run on your own computer
     cd app
@@ -66,4 +66,8 @@ Never put these keys in the code or in a chat.
 - View-only deters copying but cannot stop it: readers can take screenshots, and a skilled user can save the watermarked file.
 - Only PDF scripts can be read in a deal room. Word files are stored but not shown.
 - Watermarking a large script needs more processing time than the free Workers plan allows. Use the paid plan.
-- No emails yet tell people about new requests or answers. They come with reminders.
+- Reminders run daily at 08:00 UTC, after seven days without movement, at most three per quiet spell, 100 deals a run.
+- Set `APP_URL` in `app/wrangler.jsonc` to the app's address: reminder emails link to it.
+- Emails hold the story title and a link, never messages or script text.
+- There is no way yet to switch emails off. Add one before launch.
+- Video meetings are not built yet. Neither is starting a new story linked to an agreed adaptation.
