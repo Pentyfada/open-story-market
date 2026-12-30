@@ -113,6 +113,14 @@ app.get('/account', (c) => {
   const user = c.get('user');
   return user ? render(c, 'Account', pages.accountPage(user)) : c.redirect('/signin');
 });
+app.post('/account/roles', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.redirect('/signin');
+  // Staff roles are never given here.
+  const { role } = await c.req.parseBody();
+  if (['writer', 'buyer', 'viewer'].includes(role)) await c.env.DB.prepare('INSERT OR IGNORE INTO user_roles (user_id, role) VALUES (?, ?)').bind(user.id, role).run();
+  return c.redirect('/account', 303);
+});
 
 storyRoutes(app, render);
 audienceRoutes(app, render);

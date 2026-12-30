@@ -99,12 +99,12 @@ export const orderViewer = (o) => html`
 <div id="pages" data-src="/orders/${o.id}/script.pdf"></div>
 ${raw('<script type="module" src="/viewer.js"></script>')}`;
 
-export const moneyAdmin = (owed, refunds) => html`<h2>Readers to pay (${owed.length})</h2>
+export const moneyAdmin = (owed, refunds) => html`<h2>People to pay (${owed.length})</h2>
 <p class="note">Send each payment from your Flutterwave dashboard, then record its reference here.</p>
 ${owed.map((o) => html`<div class="card"><strong>${o.reader_name}: ${money(o.reader_cents)}</strong> <span class="note">${o.title}</span>
   ${o.complaint ? html`<p role="alert">The writer complained. Check before paying.</p>` : ''}
   ${o.account ? html`<p class="pre">${o.account.name}\n${o.account.number}\n${o.account.bank}, ${o.account.country}</p><p class="note">Details last saved ${day(o.account.updated_at)}</p>` : html`<p class="note">No bank details yet.</p>`}
-  <form method="post" action="/admin/money"><input type="hidden" name="id" value="${o.id}"><label>Flutterwave reference<input name="ref" maxlength="100" required></label><button name="action" value="paid_out">Mark as paid</button></form></div>`)}
+  <form method="post" action="/admin/money"><input type="hidden" name="id" value="${o.id}"><label>Flutterwave reference<input name="ref" maxlength="100" required></label><button name="action" value="${o.action ?? 'paid_out'}">Mark as paid</button></form></div>`)}
 ${refunds.length === 0 ? '' : html`<h2>Refunds that did not go through (${refunds.length})</h2>
 ${refunds.map((f) => html`<div class="card"><strong>${money(f.amount_cents)}</strong> <span class="note">${f.title} · payment ${f.tx_id}</span>
   <p class="note">Check Flutterwave first. Refund it there if it has not been sent.</p>

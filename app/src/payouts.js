@@ -41,7 +41,7 @@ export async function owed(env) {
 }
 
 export const failedRefunds = async (db) => (await db.prepare(
-  "SELECT f.*, COALESCE(o.title, 'Writer gig fee') AS title FROM refunds f LEFT JOIN orders o ON o.id = f.order_id WHERE f.status IN ('failed','sending') ORDER BY f.at LIMIT 100"
+  "SELECT f.*, COALESCE(o.title, 'Writer gig') AS title FROM refunds f LEFT JOIN orders o ON o.id = f.order_id WHERE f.status IN ('failed','sending') ORDER BY f.at LIMIT 100"
 ).all()).results;
 
 /** Staff record what they did in Flutterwave. Returns an error message, or null. */
@@ -51,6 +51,11 @@ export async function record(env, adminId, action, id, ref) {
   if (action === 'paid_out') {
     done = await env.DB.prepare(
       "UPDATE orders SET paid_out_at = ?, payout_ref = ? WHERE id = ? AND status = 'delivered' AND paid_out_at IS NULL AND reader_id <> ? AND writer_id <> ? RETURNING id"
+    ).bind(now(), ref, id, adminId, adminId).first();
+  } else if (action === 'paid_stage') {
+    done = await env.DB.prepare(
+      `UPDATE gig_stages SET paid_out_at = ?, payout_ref = ? WHERE id = ? AND status = 'approved' AND paid_out_at IS NULL
+         AND gig_id IN (SELECT id FROM gigs WHERE problem = '' AND writer_id <> ? AND client_id <> ?) RETURNING id`
     ).bind(now(), ref, id, adminId, adminId).first();
   } else if (action === 'refunded') {
     done = await env.DB.prepare("UPDATE refunds SET status = 'done' WHERE tx_id = ? AND status IN ('failed','sending') RETURNING tx_id").bind(id).first();

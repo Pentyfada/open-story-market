@@ -140,3 +140,14 @@ test('a gig fee paid through Flutterwave is verified, and refunded when nobody m
   assert.equal((await q('SELECT status FROM gigs').first()).status, 'no_match');
   assert.deepEqual(refunds().map((c) => c.path), ['/transactions/300/refund']);
 });
+
+test('a gig stage is funded only by a verified payment of its price', async () => {
+  await t.env.DB.prepare(`INSERT INTO gigs (id, client_id, writer_id, format, genre, language, pitch, details, budget_cents, deadline, fee_cents, status, created_at)
+    VALUES ('gig-1', 'c', 'w', 'Short film', 'Drama', 'English', 'p', '', 10000, 2000000000, 1000, 'active', 1)`).run();
+  await t.env.DB.prepare("INSERT INTO gig_stages (id, gig_id, n, name, price_cents, writer_cents, status) VALUES ('stg-1', 'gig-1', 1, 'Outline', 2700, 2550, 'awaiting_payment')").run();
+  txs.set('400', { id: 400, tx_ref: 'stg-1.abc', status: 'successful', currency: 'USD', amount: 27 });
+  await hook(400);
+  await hook(400);
+  assert.equal((await q('SELECT status FROM gig_stages').first()).status, 'funded');
+  assert.equal(refunds().length, 0);
+});

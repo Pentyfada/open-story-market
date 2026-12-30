@@ -1,5 +1,7 @@
 import { html } from 'hono/html';
 import { FORMATS, GENRES } from './stories.js';
+import { payoutForm } from './reader-pages.js';
+import { current, completed } from './gig-stages.js';
 import { gigAgreement } from './gig-agreement.js';
 
 const usd = (cents) => `$${cents / 100}`;
@@ -12,8 +14,8 @@ const STATUS = {
 const button = (g, action, label, cls = '', extra = '') => html`<form method="post" action="/gigs/${g.id}/${action}">${extra}<button class="${cls}">${label}</button></form>`;
 const california = html`<label class="tick"><input type="checkbox" name="not_california" value="yes" required> I am not located in California</label>`;
 
-export const toCheckout = (g, link) => html`
-<h1>Pay ${usd(g.fee_cents)}</h1>
+export const toCheckout = (g, link, cents) => html`
+<h1>Pay ${usd(cents ?? g.fee_cents)}</h1>
 <p class="note">You will pay on Flutterwave's page and come back here. We never see your card or bank details.</p>
 <p class="card"><a href="${link}">Continue to Flutterwave</a></p>
 <p><a href="/gigs/${g.id}">Back to your brief</a></p>`;
@@ -43,7 +45,7 @@ ${alert(error)}
   <button>Continue</button>
 </form>`;
 
-export const profileForm = (p, error, saved) => {
+export const profileForm = (p, error, saved, payout) => {
   const on = (list, key, x) => (p?.[`${key}:${x}`] === 'yes' || list?.split(', ').includes(x) ? 'checked' : '');
   return html`<h1>Your gig profile</h1>
 <p class="note">Clients matched with you see your name and description. No contact details or links.</p>
@@ -59,18 +61,41 @@ ${saved ? html`<p class="card">Saved.</p>` : ''}${alert(error)}
   <label class="tick"><input type="checkbox" name="available" value="yes" ${!p || p.available === 1 || p.available === 'yes' ? 'checked' : ''}> I am open to new jobs</label>
   ${california}
   <button>Save</button>
-</form>`;
+</form>
+${payout ? payoutForm(payout, '', '/gigs/payout', 'the client approves each stage', 'you accept a job') : ''}`;
+};
+
+const STAGE = { awaiting_payment: 'Not paid yet', funded: 'Paid, being written', submitted: 'Delivered, waiting for approval', approved: 'Approved', refunded: 'Refunded' };
+const work = (g, stages, client, mode) => {
+  const now = current(stages);
+  return html`<h2>Stages</h2>
+${mode === 'live' ? '' : html`<p class="note">Test payments: no real money is taken.</p>`}
+${stages.map((s) => html`<div class="card"><strong>${s.n}. ${s.name}</strong>
+  <div class="note">${client ? usd(s.price_cents) : `you earn ${usd(s.writer_cents)}`} · ${STAGE[s.status]}</div>
+  ${s.file_key ? html`<p><a href="/gigs/${g.id}/stages/${s.n}/file">Download ${s.file_name}</a></p>` : ''}
+  ${s.note && s.status === 'funded' ? html`<p role="alert"><strong>Please change:</strong> ${s.note}</p>` : ''}
+  ${s.id !== now?.id ? '' : client
+    ? (s.status === 'awaiting_payment' ? button(g, 'fund', `Pay ${usd(s.price_cents)}`)
+      : s.status === 'submitted' ? html`${button(g, 'approve', 'Approve and release payment')}
+        <form method="post" action="/gigs/${g.id}/changes"><label>What needs changing<textarea name="note" rows="3" maxlength="1000" required></textarea></label><button class="plain">Ask for changes</button></form>` : '')
+    : (['funded', 'submitted'].includes(s.status) ? html`<form method="post" action="/gigs/${g.id}/deliver" enctype="multipart/form-data">
+        <label>Your ${s.name.toLowerCase()} (PDF or Word)<input type="file" name="script" accept=".pdf,.docx" required></label><button>${s.status === 'submitted' ? 'Replace file' : 'Deliver'}</button></form>` : '')}
+</div>`)}
+${g.problem ? html`<p class="card" role="alert">A problem was reported. Our team is looking at it, and writer payments are on hold.</p>` : ''}
+${completed(stages) ? (client ? html`<form method="post" action="/gigs/${g.id}/rate"><label>Rate your writer<select name="rating" required><option value="">1 to 5</option>${[1, 2, 3, 4, 5].map((n) => html`<option ${g.rating === n ? 'selected' : ''}>${n}</option>`)}</select></label><button class="plain">Send rating</button></form>` : '')
+  : ''}
+<details><summary>Report a problem</summary><form method="post" action="/gigs/${g.id}/problem"><label>What happened<textarea name="problem" rows="3" maxlength="1000" required></textarea></label><button class="plain">Send to our team</button></form></details>`;
 };
 
 const signForm = (g) => html`<div class="card"><p class="pre">${gigAgreement(g)}</p></div>
 <form method="post" action="/gigs/${g.id}/sign"><label>Type your name to sign<input name="signed_name" required maxlength="80"></label>
 <label class="tick"><input type="checkbox" name="agreed" value="yes" required> I agree to this agreement</label><button>Sign</button></form>`;
 
-export const gigPage = (g, { client, matches = [], error, mode }) => html`
+export const gigPage = (g, { client, matches = [], stages = [], error, mode }) => html`
 <p><a href="/gigs">Writer gigs</a></p>
 <h1>${g.format}, ${g.genre}</h1>
 <p class="note">${g.language} · ${usd(g.budget_cents)} · by ${day(g.deadline)}</p>
-<p class="card"><strong>${STATUS[g.status]}</strong></p>
+<p class="card"><strong>${completed(stages) && g.status === 'active' ? 'Completed' : STATUS[g.status]}</strong></p>
 <p class="pre">${g.pitch}</p>
 ${alert(error)}
 ${g.details && (client || g.status === 'active') ? html`<p><strong>Full details</strong></p><p class="pre">${g.details}</p>` : ''}
@@ -81,9 +106,17 @@ ${client && ['invited', 'accepted', 'active'].includes(g.status) ? html`<p>Write
 ${client && g.status === 'invited' ? button(g, 'withdraw', 'Choose someone else', 'plain') : ''}
 ${!client && g.status === 'invited' ? html`<p class="note">To accept, sign the agreement. The full details open once the client signs too.</p>${signForm(g)}${button(g, 'decline', 'Decline', 'plain')}` : ''}
 ${client && g.status === 'accepted' ? signForm(g) : ''}
-${g.status === 'active' ? html`<p class="card">Payment stages and delivery open next.</p>` : ''}
+${g.status === 'active' ? work(g, stages, client, mode) : ''}
 ${g.status === 'no_match' && g.paid_at ? html`<p class="note">Your fee will be refunded.</p>` : ''}
 ${client && ['awaiting_fee', 'matching', 'invited', 'accepted'].includes(g.status) ? button(g, 'cancel', 'Cancel this brief', 'plain') : ''}`;
+
+export const problemAdmin = (list) => (list.length === 0 ? '' : html`<h2>Gig problems (${list.length})</h2>
+${list.map((g) => html`<div class="card"><strong>${g.format}, ${g.genre}</strong><p class="pre">${g.problem}</p>
+  ${g.stages.map((s) => html`<div class="note">${s.n}. ${s.name}: ${STAGE[s.status]}, ${usd(s.price_cents)}</div>`)}
+  <form method="post" action="/admin/gig-problems/${g.id}">
+    <button name="action" value="release" class="plain">Approve the delivered stage</button>
+    <button name="action" value="end" class="plain">End gig and refund unapproved stage</button>
+    <button name="action" value="clear">Settled, carry on</button></form></div>`)}`);
 
 export const gigAdmin = (list) => (list.length === 0 ? '' : html`<h2>Gig fees to decide (${list.length})</h2>
 <p class="note">The client cancelled after paying.</p>

@@ -11,5 +11,5 @@ Deadline: ${new Date(gig.deadline * 1000).toISOString().slice(0, 10)}
 
 1. The idea belongs to the client. The writer keeps it confidential and will not reuse it.
 2. Who owns the finished writing, how the writer is credited, how many revisions are included, what happens if a deadline is missed and how disputes are settled: TO BE DRAFTED BY A LAWYER.
-3. Payment is made in stages through the platform. Orcupie Studios keeps a margin.
+3. The client pays for each stage before work on it starts: outline (30%), first draft (30%), final (40%). The writer is paid after the client approves the stage. Orcupie Studios keeps 15% of the price.
 4. Neither side takes this work or its payment off the platform.`;

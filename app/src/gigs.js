@@ -3,11 +3,12 @@ import { FORMATS, GENRES } from './stories.js';
 import { CONTACT } from './readers.js';
 import { sendEmail } from './mail.js';
 import * as payments from './payments.js';
+import * as stages from './gig-stages.js';
 import { gigAgreement, GIG_VERSION } from './gig-agreement.js';
 
 export const FEE_CENTS = 1000; // a starting guess to test
-// Payment stages are not built yet, so gigs cannot open with live money.
-export const open = (env) => ['simulated', 'test'].includes(payments.mode(env));
+// Real money waits until a lawyer's agreement has replaced the draft.
+export const open = (env) => ['simulated', 'test'].includes(payments.mode(env)) || (payments.mode(env) === 'live' && !GIG_VERSION.startsWith('draft'));
 // Not offered where the client or writer is in California. Each side also confirms this.
 export const inCalifornia = (cf) => cf?.country === 'US' && cf?.regionCode === 'CA';
 
@@ -77,14 +78,16 @@ const has = (list, item) => list.toLowerCase().split(',').map((s) => s.trim()).i
  */
 export async function matches(db, gig) {
   const { results } = await db.prepare(
-    `SELECT p.*, (SELECT COUNT(*) FROM gigs x WHERE x.writer_id = p.user_id AND x.status IN ('accepted','active')) AS busy
+    `SELECT p.*, (SELECT COUNT(*) FROM gigs x WHERE x.writer_id = p.user_id AND x.status IN ('accepted','active')
+       AND NOT (EXISTS (SELECT 1 FROM gig_stages s WHERE s.gig_id = x.id) AND NOT EXISTS (SELECT 1 FROM gig_stages s WHERE s.gig_id = x.id AND s.status <> 'approved'))) AS busy,
+       (SELECT CASE WHEN COUNT(DISTINCT x.client_id) >= 3 THEN AVG(x.rating) ELSE 4 END FROM gigs x WHERE x.writer_id = p.user_id AND x.rating IS NOT NULL) AS score
      FROM gig_profiles p JOIN user_roles r ON r.user_id = p.user_id AND r.role = 'writer'
      WHERE p.available = 1 AND p.user_id <> ? AND p.min_budget_cents <= ? AND p.min_days <= ?
        AND p.user_id NOT IN (SELECT writer_id FROM gig_declines WHERE gig_id = ?)`
   ).bind(gig.client_id, gig.budget_cents, Math.floor((gig.deadline - now()) / 86400), gig.id).all();
   return results
     .filter((p) => has(p.formats, gig.format) && has(p.languages, gig.language))
-    .sort((a, b) => has(b.genres, gig.genre) - has(a.genres, gig.genre) || a.busy - b.busy || a.updated_at - b.updated_at)
+    .sort((a, b) => has(b.genres, gig.genre) - has(a.genres, gig.genre) || b.score - a.score || a.busy - b.busy || a.updated_at - b.updated_at)
     .slice(0, 3);
 }
 
@@ -156,6 +159,7 @@ export async function sign(env, gig, userId, name, agreed, origin) {
   if (!(await move(env.DB, gig, from, 'status = ?', to))) return 'There is nothing to sign now.';
   await env.DB.prepare('INSERT OR REPLACE INTO gig_signatures (gig_id, user_id, signed_name, version, agreement, signed_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(gig.id, userId, name, GIG_VERSION, gigAgreement(gig), now()).run();
+  if (to === 'active') await stages.create(env.DB, gig);
   if (to === 'accepted') await notify(env, gig.client_id, gig, 'Your writer accepted. Sign to share your idea', origin);
   else await notify(env, gig.writer_id, gig, 'Both have signed. You can now read the full idea', origin);
   return null;

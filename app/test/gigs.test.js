@@ -2,6 +2,8 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, join } from './helpers.js';
 import * as gigs from '../src/gigs.js';
+import * as payouts from '../src/payouts.js';
+import { plan, owed, settle } from '../src/gig-stages.js';
 
 let t;
 before(async () => { t = await setup(); t.env.PAYMENTS = 'simulated'; });
@@ -95,4 +97,81 @@ test('cancelling after paying leaves the fee for staff', async () => {
   assert.equal((await gigs.feesToDecide(t.env.DB)).length, 1);
   assert.equal(await gigs.decideFee(t.env, 'staff', (await gig()).id, 'keep'), null);
   assert.equal((await gigs.feesToDecide(t.env.DB)).length, 0);
+});
+
+const upload = async (cookie) => {
+  const form = new FormData();
+  form.set('script', new File(['%PDF-1.4 work'], 'work.pdf', { type: 'application/pdf' }));
+  return t.post(`/gigs/${(await gig()).id}/deliver`, form, { cookie, multipart: true });
+};
+const stageRows = async () => (await q('SELECT * FROM gig_stages ORDER BY n').all()).results;
+async function agreed() {
+  const w = await writer('amy@example.com');
+  const client = await post();
+  await act(client, 'pay');
+  await act(client, 'invite', { writer: await uid('amy@example.com') });
+  await act(w, 'sign', { signed_name: 'Amy', agreed: 'yes' });
+  await act(client, 'sign', { signed_name: 'Cleo', agreed: 'yes' });
+  return { w, client };
+}
+
+test('stages add up: client pays the price once, writer gets 85%', () => {
+  for (const budget_cents of [2000, 9999, 12000, 100001]) {
+    const stages = plan({ budget_cents, fee_cents: 1000 });
+    assert.equal(stages.reduce((a, s) => a + s.price_cents, 0), budget_cents - 1000);
+    assert.equal(stages.reduce((a, s) => a + s.writer_cents, 0), Math.floor(budget_cents * 0.85));
+    let held = 1000;
+    for (const s of stages) { held += s.price_cents; held -= s.writer_cents; assert.ok(held >= 0, `short at ${budget_cents}`); }
+  }
+});
+
+test('pay, deliver, ask changes, approve, stage by stage, then owed and rated', async () => {
+  const { w, client } = await agreed();
+  assert.equal((await upload(w)).status, 409);
+  assert.equal((await act(w, 'fund')).status, 404);
+  for (let n = 0; n < 3; n++) {
+    assert.equal((await act(client, 'fund')).status, 303);
+    assert.equal((await upload(w)).status, 303);
+    if (n === 0) {
+      await act(client, 'changes', { note: 'More of the father' });
+      assert.match(await (await view(w)).text(), /More of the father/);
+      await upload(w);
+    }
+    assert.equal((await act(w, 'approve')).status, 404);
+    assert.equal((await act(client, 'approve')).status, 303);
+  }
+  assert.match(await (await view(client)).text(), /Completed/);
+  const { id } = await gig();
+  assert.equal((await t.get(`/gigs/${id}/stages/1/file`, client)).status, 200);
+  const stranger = (await join(t, 'writer', 'eve@example.com')).cookie;
+  assert.equal((await t.get(`/gigs/${id}/stages/1/file`, stranger)).status, 404);
+  const due = await owed(t.env);
+  assert.equal(due.reduce((a, s) => a + s.reader_cents, 0), 8500);
+  assert.equal(await payouts.record(t.env, 'staff', 'paid_stage', due[0].id, 'T-1'), null);
+  assert.ok(await payouts.record(t.env, 'staff', 'paid_stage', due[0].id, 'T-2'));
+  assert.equal((await act(client, 'rate', { rating: '5' })).status, 303);
+});
+
+test('a problem holds payouts; ending refunds the unapproved stage', async () => {
+  const { w, client } = await agreed();
+  await act(client, 'fund');
+  await upload(w);
+  await act(client, 'approve');
+  await act(client, 'fund');
+  await act(w, 'problem', { problem: 'Client has gone quiet' });
+  assert.equal((await owed(t.env)).length, 0);
+  assert.ok(await settle(t.env, await uid('amy@example.com'), (await gig()).id, 'end', 'http://localhost'));
+  assert.equal(await settle(t.env, 'staff', (await gig()).id, 'end', 'http://localhost'), null);
+  assert.deepEqual((await stageRows()).map((s) => s.status), ['approved', 'refunded', 'awaiting_payment']);
+  assert.equal((await gig()).status, 'cancelled');
+  assert.equal((await owed(t.env)).length, 1);
+});
+
+test('roles can be added, but never admin', async () => {
+  const { cookie } = await join(t, 'viewer', 'vic@example.com');
+  await t.post('/account/roles', { role: 'admin' }, { cookie });
+  await t.post('/account/roles', { role: 'writer' }, { cookie });
+  const roles = (await q('SELECT role FROM user_roles ORDER BY role').all()).results.map((r) => r.role);
+  assert.deepEqual(roles, ['viewer', 'writer']);
+  assert.equal((await t.get('/gigs/profile', cookie)).status, 200);
 });

@@ -53,10 +53,10 @@ ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
   <button>Submit test read</button>
 </form>`;
 
-const payoutForm = ({ account }, error) => html`<div class="card"><h2>Where we pay you</h2>
+export const payoutForm = ({ account }, error, action = '/reader/payout', when = 'each report is delivered', before = 'you accept a job') => html`<div class="card"><h2>Where we pay you</h2>
 ${error ? html`<p role="alert">${error}</p>` : ''}
-<p class="note">${account ? `Saved: ${account.bank}, account ending ${account.number.slice(-4)}.` : 'Add your bank details before you accept a job.'} We pay after each report is delivered.</p>
-<details><summary>${account ? 'Change bank details' : 'Add bank details'}</summary><form method="post" action="/reader/payout">
+<p class="note">${account ? `Saved: ${account.bank}, account ending ${account.number.slice(-4)}.` : `Add your bank details before ${before}.`} We pay after ${when}.</p>
+<details><summary>${account ? 'Change bank details' : 'Add bank details'}</summary><form method="post" action="${action}">
   <label>Bank<input name="bank" maxlength="100" required></label><label>Country of the bank<input name="country" maxlength="60" required></label>
   <label>Account number<input name="number" maxlength="40" required autocomplete="off"></label><label>Name on the account<input name="name" maxlength="100" required></label>
   <button>Save</button></form></details></div>`;

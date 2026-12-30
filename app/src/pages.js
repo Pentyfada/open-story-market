@@ -120,4 +120,6 @@ export const accountPage = (user) => html`
 <p class="card"><a href="/orders">My report orders</a></p>
 <p class="card"><a href="/gigs">Writer gigs</a></p>
 <p class="card"><a href="/reader">Read scripts for pay</a></p>
-${user.roles.filter((r) => r !== 'viewer').map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}`;
+${user.roles.filter((r) => r !== 'viewer').map((r) => html`<p class="card"><a href="/${r}">Open ${r} area</a></p>`)}
+${ROLE_CHOICES.filter(([id]) => !user.roles.includes(id)).map(([id, label, note]) => html`<form method="post" action="/account/roles" class="card">
+  <strong>${label}</strong><br><span class="note">${note}</span><input type="hidden" name="role" value="${id}"><button class="plain">Add this role</button></form>`)}`;
