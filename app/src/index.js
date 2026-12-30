@@ -17,13 +17,13 @@ const render = (c, title, body, opts = {}, status = 200) =>
 
 app.use('*', async (c, next) => {
   // Refuse form posts sent from other websites.
-  if (c.req.method === 'POST' && c.req.header('origin') !== new URL(c.req.url).origin) {
+  if (c.req.method === 'POST' && c.req.path !== '/webhooks/didit' && c.req.header('origin') !== new URL(c.req.url).origin) {
     return c.text('Request refused', 403);
   }
   c.set('user', await auth.userForSession(c.env.DB, getCookie(c, COOKIE)));
   await next();
   c.header('Content-Security-Policy',
-    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self' https://verify.didit.me; frame-ancestors 'none'; base-uri 'none'");
   c.header('X-Content-Type-Options', 'nosniff');
   // Must not be 'no-referrer': browsers then send 'Origin: null' on our own forms, which the check above refuses.
   c.header('Referrer-Policy', 'same-origin');

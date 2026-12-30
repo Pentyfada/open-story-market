@@ -5,3 +5,7 @@ TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 DEV_SHOW_LINK=1
 # Encrypts admin authenticator keys. Use a long random value online: wrangler secret put MFA_KEY
 MFA_KEY=local-only-key
+# ID check (Didit). Use a sandbox application key for testing.
+DIDIT_API_KEY=
+DIDIT_WEBHOOK_SECRET=
+DIDIT_WORKFLOW_ID=

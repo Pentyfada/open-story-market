@@ -1,4 +1,6 @@
 import { getCookie } from 'hono/cookie';
+import { bodyLimit } from 'hono/body-limit';
+import * as idc from './idcheck.js';
 import * as v from './verification.js';
 import * as views from './verification-pages.js';
 import * as totp from './totp.js';
@@ -21,8 +23,11 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
   // Buyer
   app.use('/buyer', needRole('buyer'));
   app.use('/buyer/*', needRole('buyer'));
-  const show = async (c, extra = {}, status = 200) =>
-    render(c, 'Projects', views.buyerPage(await v.getApplication(c.env.DB, c.get('user').id), extra), {}, status);
+  const show = async (c, extra = {}, status = 200) => {
+    const id = c.get('user').id;
+    const check = await idc.getCheck(c.env.DB, id);
+    return render(c, 'Projects', views.buyerPage(await v.getApplication(c.env.DB, id), { ...extra, check, idAvailable: idc.configured(c.env) }), {}, status);
+  };
 
   app.get('/buyer', (c) => show(c));
   app.post('/buyer/application', async (c) => {
@@ -49,10 +54,43 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
     }
     return show(c, { notice: 'Confirmation link sent to your work email.' });
   });
+  app.post('/buyer/id-check', async (c) => {
+    const user = c.get('user');
+    const a = await v.getApplication(c.env.DB, user.id);
+    // The other details come first, so that paid checks are not spent on empty applications.
+    if (!a || !v.editable(a) || v.missing(a).length) return show(c, { error: 'Complete your other details first.' }, 400);
+    if (!idc.configured(c.env)) return show(c, { error: 'The ID check is not available yet.' }, 503);
+    if (!idc.canStart(await idc.getCheck(c.env.DB, user.id))) return show(c, { error: 'No more ID checks can be started on this account.' }, 429);
+    try {
+      return c.redirect(await idc.start(c.env, user.id, `${new URL(c.req.url).origin}/buyer/id-return`), 303);
+    } catch (e) {
+      console.error(e.message);
+      return show(c, { error: 'We could not start the ID check. Please try again shortly.' }, 503);
+    }
+  });
+  app.get('/buyer/id-return', async (c) => {
+    const check = await idc.getCheck(c.env.DB, c.get('user').id);
+    if (check && idc.configured(c.env)) {
+      try { await idc.refresh(c.env, check); }
+      catch (e) { console.error(e.message); return show(c, { error: 'We could not read your ID result yet. It will update shortly.' }, 503); }
+    }
+    return c.redirect('/buyer', 303);
+  });
+  app.post('/webhooks/didit', bodyLimit({ maxSize: 2 * 1024 * 1024 }), async (c) => {
+    const raw = await c.req.arrayBuffer();
+    if (!(await idc.signed(c.env.DIDIT_WEBHOOK_SECRET, raw, c.req.header('x-signature'), c.req.header('x-timestamp')))) return c.text('Bad signature', 401);
+    let sessionId;
+    try { sessionId = JSON.parse(new TextDecoder().decode(raw)).session_id; } catch { return c.text('Bad message', 400); }
+    const check = typeof sessionId === 'string' && (await c.env.DB.prepare('SELECT * FROM id_checks WHERE session_id = ?').bind(sessionId).first());
+    if (!check) return c.text('Ignored');
+    try { await idc.refresh(c.env, check); }
+    catch (e) { console.error(e.message); return c.text('Try again', 503); }
+    return c.text('OK');
+  });
   app.post('/buyer/submit', async (c) => {
     const user = c.get('user');
     const a = await v.getApplication(c.env.DB, user.id);
-    if (a?.status !== 'draft' || v.missing(a).length) return show(c, { error: 'Your application is not complete yet.' }, 400);
+    if (a?.status !== 'draft' || v.missing(a).length || !idc.readyForReview(await idc.getCheck(c.env.DB, user.id))) return show(c, { error: 'Your application is not complete yet.' }, 400);
     await v.submit(c.env.DB, user.id);
     return c.redirect('/buyer', 303);
   });
@@ -112,9 +150,9 @@ export function verificationRoutes(app, render, { cookieName, isLocal }) {
   app.get('/admin', async (c) => ((await hasCode(c)) ? adminView(c) : mfaForm(c)));
   app.post('/admin/buyers/:id', async (c) => {
     if (!(await hasCode(c))) return mfaForm(c, 'Enter your code again.', 401);
-    const { action, note = '', id_checked } = await c.req.parseBody();
+    const { action, note = '' } = await c.req.parseBody();
     if (!['approve', 'decline', 'revoke'].includes(action)) return adminView(c, 'Unknown action.', 400);
-    if (action === 'approve' && id_checked !== 'yes') return adminView(c, 'Confirm their ID before approving.', 400);
+    if (action === 'approve' && (await idc.getCheck(c.env.DB, c.req.param('id')))?.status !== 'Approved') return adminView(c, 'Their ID check has not passed.', 400);
     if (action !== 'approve' && !String(note).trim()) return adminView(c, 'Give a reason.', 400);
     const done = await v.decide(c.env.DB, c.get('user').id, c.req.param('id'), action, String(note).trim().slice(0, 300));
     return done ? c.redirect('/admin', 303) : adminView(c, 'That application could not be changed.', 409);

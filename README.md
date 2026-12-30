@@ -41,8 +41,20 @@ Sign up first, then:
 - Terms of use and privacy policy are not written yet; the sign-up box refers to terms.
 - Stories: `visibleStory` in `app/src/stories.js` decides who sees what. Scripts are only served to their owner.
 - Uploads are checked by size, extension and first bytes, but not scanned for malware. Decide on scanning before stage 4 lets buyers read them.
-- Buyer approval: no ID service is connected yet. Staff must confirm government ID outside the platform and tick a box. No ID documents are stored.
+- ID check is by Didit (`src/idcheck.js`). We store the result and the name on the ID, not photos or numbers. Staff can approve only a passed check, and must compare the names. It has only been tested against a stand-in: run it with a Didit sandbox key before launch. Check the name appears on the admin page.
+- Three ID checks per account. To allow more, delete the person's row in `id_checks`.
+- A lawyer should confirm consent and data protection for the ID check, and set how long Didit keeps data (console setting).
 - Approvals and removals are recorded in `audit_log`. Applicants are not emailed about decisions yet.
 - No takedown or hide control for disputed stories yet (stage 7). Do not open to the public before then.
 - Deleting a user would remove their database rows but not their files in R2; handle this when account deletion is built.
 - Restore: D1 Time Travel (`npx wrangler d1 time-travel`). Practise it before launch.
+
+## Connect the ID check (Didit)
+
+1. Create a Didit account, then a workflow with ID document, liveness and face match.
+2. Put the workflow ID in `DIDIT_WORKFLOW_ID` in `app/wrangler.jsonc`.
+3. `npx wrangler secret put DIDIT_API_KEY`
+4. In Didit, add a webhook to `https://app.your-domain/webhooks/didit` for status updates, then `npx wrangler secret put DIDIT_WEBHOOK_SECRET` with its secret.
+5. If Cloudflare's firewall blocks the webhook, allow Didit's address (see their webhook page).
+
+Never put these keys in the code or in a chat.

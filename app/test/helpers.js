@@ -3,11 +3,12 @@ import { getPlatformProxy } from 'wrangler';
 import app from '../src/index.js';
 
 export const ORIGIN = 'http://localhost';
-const TABLES = ['audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
+const TABLES = ['id_checks', 'audit_log', 'admin_mfa', 'buyer_applications', 'buyer_verifications', 'stories', 'sessions', 'user_roles', 'users', 'login_tokens'];
 
 export async function setup() {
   const proxy = await getPlatformProxy({ persist: false });
-  const env = { DB: proxy.env.DB, FILES: proxy.env.FILES, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret', DEV_SHOW_LINK: '1', MFA_KEY: 'test-key' };
+  const env = { DB: proxy.env.DB, FILES: proxy.env.FILES, TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'secret', DEV_SHOW_LINK: '1', MFA_KEY: 'test-key', DIDIT_API_KEY: 'didit-key', DIDIT_WORKFLOW_ID: 'flow-1', DIDIT_WEBHOOK_SECRET: 'hook-secret' };
+  const didit = fakeDidit();
   const dir = new URL('../migrations/', import.meta.url);
   for (const file of readdirSync(dir).sort()) {
     const sql = readFileSync(new URL(file, dir), 'utf8').replace(/^--.*$/gm, '');
@@ -17,7 +18,7 @@ export async function setup() {
   // Stand in for Turnstile: only the answer "human" passes.
   globalThis.fetch = async (url, init) => String(url).includes('siteverify')
     ? Response.json({ success: init.body.get('response') === 'human' })
-    : realFetch(url, init);
+    : String(url).startsWith('https://verification.didit.me/') ? didit.handle(String(url), init) : realFetch(url, init);
 
   const get = (path, cookie) => app.request(ORIGIN + path, { headers: cookie ? { cookie } : {} }, env);
   const post = (path, fields, { cookie, origin = ORIGIN, base = ORIGIN } = {}) => {
@@ -29,9 +30,34 @@ export async function setup() {
     }, env);
   };
   return {
-    env, get, post,
-    async reset() { for (const t of TABLES) await env.DB.prepare(`DELETE FROM ${t}`).run(); },
+    env, get, post, didit,
+    async reset() { didit.clear(); for (const t of TABLES) await env.DB.prepare(`DELETE FROM ${t}`).run(); },
     async close() { globalThis.fetch = realFetch; await proxy.dispose(); },
+  };
+}
+
+// Stands in for the ID service. Tests set the result it reports.
+function fakeDidit() {
+  const sessions = new Map();
+  let count = 0;
+  return {
+    sessions,
+    clear: () => { sessions.clear(); },
+    set(userId, status, name = 'BEA BUYER') {
+      for (const s of sessions.values()) if (s.vendor_data === userId) Object.assign(s, { status, id_verifications: [{ full_name: name }] });
+    },
+    handle(url, init) {
+      if (init.headers['x-api-key'] !== 'didit-key') return new Response('no', { status: 401 });
+      if (url.endsWith('/v3/session/')) {
+        const { vendor_data } = JSON.parse(init.body);
+        const open = [...sessions.values()].find((s) => s.vendor_data === vendor_data && ['Not Started', 'In Progress'].includes(s.status));
+        const s = open ?? { session_id: `s-${++count}`, vendor_data, status: 'Not Started' };
+        sessions.set(s.session_id, s);
+        return Response.json({ ...s, url: `https://verify.didit.me/session/${s.session_id}` }, { status: 201 });
+      }
+      const s = sessions.get(url.split('/').at(-3));
+      return s ? Response.json(s) : new Response('none', { status: 404 });
+    },
   };
 }
 

@@ -1,9 +1,20 @@
 import { html } from 'hono/html';
 import { PROOF_TYPES, editable, missing } from './verification.js';
+import { readyForReview, canStart } from './idcheck.js';
+
+const idSection = (check, available) => {
+  if (check?.status === 'Approved') return html`<p class="card"><strong>ID check passed.</strong></p>`;
+  if (check?.status === 'In Review') return html`<p class="card"><strong>Your ID is being checked by hand.</strong> You can still send your application.</p>`;
+  if (!available) return html`<p class="card">The ID check is not available yet. Your details are saved.</p>`;
+  const failed = check?.status === 'Declined' ? html`<p class="card" role="alert">Your ID check did not pass.</p>` : '';
+  if (!canStart(check)) return html`${failed}<p class="note">No more ID checks can be started on this account.</p>`;
+  return html`${failed}<p class="note">Didit, an outside service, will check your ID and a selfie. We keep only the result and the name on your ID.</p>
+  <form method="post" action="/buyer/id-check"><button>Check my ID</button></form>`;
+};
 
 const field = (a, name, label, max, extra = '') => html`<label>${label}${extra ? html`<span class="note">${extra}</span>` : ''}<input name="${name}" maxlength="${max}" value="${a?.[name] ?? ''}"></label>`;
 
-export function buyerPage(a, { error, notice, devLink } = {}) {
+export function buyerPage(a, { error, notice, devLink, check, idAvailable } = {}) {
   if (a?.status === 'approved') return html`<h1>Projects</h1><p class="card"><strong>You are a verified buyer.</strong> You can now read synopses on published stories.</p><a class="btn" href="/discover">Find stories</a>`;
   if (a?.status === 'pending') return html`<h1>Projects</h1><p class="card"><strong>Your application is being reviewed.</strong> Check back here for the decision.</p>`;
   const gaps = missing(a);
@@ -31,9 +42,9 @@ ${devLink ? html`<p class="card">Test mode: <a href="${devLink}">confirm the wor
   <button>Save</button>
 </form>
 ${a && editable(a) && a.work_email && !a.work_email_confirmed_at ? html`<form method="post" action="/buyer/work-email"><button class="plain">Email me a confirmation link</button></form>` : ''}
-${a?.status === 'draft' ? (gaps.length
-    ? html`<p class="note">Still needed before review: ${gaps.join('; ')}.</p>`
-    : html`<form method="post" action="/buyer/submit"><button>Send for review</button></form>`) : ''}`;
+${a && editable(a) && !gaps.length ? idSection(check, idAvailable) : ''}
+${a?.status === 'draft' && gaps.length ? html`<p class="note">Still needed: ${gaps.join('; ')}. The ID check comes after that.</p>` : ''}
+${a?.status === 'draft' && !gaps.length && readyForReview(check) ? html`<form method="post" action="/buyer/submit"><button>Send for review</button></form>` : ''}`;
 }
 
 export const confirmWorkPage = (token) => html`<h1>Confirm your work email</h1>
@@ -63,12 +74,14 @@ ${pending.map((a) => html`<div class="card">
   ${line('Project plan', a.project_plan)}
   ${line('Reference (contact them)', a.reference_name && `${a.reference_name}, ${a.reference_contact}`)}
   <form method="post" action="/admin/buyers/${a.user_id}">
-    <label class="tick"><input type="checkbox" name="id_checked" value="yes"> I confirmed their government ID</label>
+    ${line('ID check', a.id_status ?? 'Not done')}
+    ${line('Name on ID (compare with the name above)', a.name_on_id)}
     <label>Note to applicant (needed to decline)<input name="note" maxlength="300"></label>
     <button name="action" value="approve">Approve</button>
     <button name="action" value="decline" class="plain">Decline</button>
   </form></div>`)}
 <h2>Verified buyers (${verified.length})</h2>
 ${verified.map((v) => html`<div class="card"><strong>${v.full_name}</strong> <span class="note">${v.company}</span>
+  ${v.id_status !== 'Approved' ? html`<p role="alert"><strong>ID check now: ${v.id_status ?? 'Not done'}.</strong> Review this buyer.</p>` : ''}
   <details><summary>Remove verification</summary><form method="post" action="/admin/buyers/${v.user_id}">
     <label>Reason<input name="note" maxlength="300" required></label><button name="action" value="revoke">Remove</button></form></details></div>`)}`;

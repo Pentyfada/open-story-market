@@ -75,11 +75,13 @@ export async function submit(db, userId) {
 }
 
 export const pending = async (db) => (await db.prepare(
-  `SELECT a.*, u.email AS account_email FROM buyer_applications a JOIN users u ON u.id = a.user_id WHERE a.status = 'pending' ORDER BY a.updated_at LIMIT 50`
+  `SELECT a.*, u.email AS account_email, i.status AS id_status, i.name_on_id FROM buyer_applications a JOIN users u ON u.id = a.user_id
+   LEFT JOIN id_checks i ON i.user_id = a.user_id WHERE a.status = 'pending' ORDER BY a.updated_at LIMIT 50`
 ).all()).results;
 
 export const verified = async (db) => (await db.prepare(
-  `SELECT a.user_id, a.full_name, a.company FROM buyer_verifications v JOIN buyer_applications a ON a.user_id = v.user_id ORDER BY a.full_name LIMIT 200`
+  `SELECT a.user_id, a.full_name, a.company, i.status AS id_status FROM buyer_verifications v JOIN buyer_applications a ON a.user_id = v.user_id
+   LEFT JOIN id_checks i ON i.user_id = v.user_id ORDER BY a.full_name LIMIT 200`
 ).all()).results;
 
 const log = (db, actor, action, subject, note) =>
