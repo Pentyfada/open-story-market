@@ -18,17 +18,22 @@ a{color:#172333}
 .navy{background:#172333;color:#F5F5F2;border-radius:16px;padding:20px}
 .navy a.btn{background:#fff}
 .card{background:#fff;border-radius:14px;padding:4px 16px;margin:10px 0}
+input[type=email],select{display:block;width:100%;height:48px;border:1.5px solid #8A90A6;border-radius:10px;padding:0 12px;font:inherit;background:#fff;color:#172333;margin-top:4px}
+label{display:block;margin:12px 0}
+.tick{display:flex;gap:10px}
+button{width:100%;min-height:50px;border:0;border-radius:12px;background:#F2A900;color:#172333;font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
+.hp{position:absolute;left:-9999px}
 </style></head><body>
-<!-- Change https://app.your-domain in this file to the real address of the app. -->
+<!-- When the app is online, point the three #join links at it: /signin and /signup. -->
 <header>
   <div><strong>Open Story Market</strong><br><span class="by">by Orcupie Studios</span></div>
-  <a href="https://app.your-domain/signin">Sign in</a>
+  <a href="#join">Join the list</a>
 </header>
 <section>
   <img src="logo.png" alt="Open Story Market" width="260" style="display:block;margin:0 auto 8px;max-width:100%;height:auto">
   <h1>From page to screen: helping unmade stories find their people.</h1>
   <p>Your story, your words. Post it, and meet the producers who can make it.</p>
-  <a class="btn" href="https://app.your-domain/signup">Get your story made</a>
+  <a class="btn" href="#join">Get your story made</a>
 </section>
 <section>
   <h2>Stories waiting for the screen</h2>
@@ -46,8 +51,28 @@ a{color:#172333}
   <div class="navy">
     <h2>Now the power is in your hands</h2>
     <p>Tired of the kinds of films being made? Vote for the stories you want to see. A vote shows producers what audiences want; it does not guarantee a film.</p>
-    <a class="btn" style="color:#172333" href="https://app.your-domain/signup">Join to vote</a>
+    <a class="btn" style="color:#172333" href="#join">Join to vote</a>
   </div>
 </section>
+<section id="join">
+  <h2>Join the waiting list</h2>
+  <p>We are getting ready to open. Leave your email and we will tell you when you can join.</p>
+  <form method="post" action="/join">
+    <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+    <label>I am a<select name="role" required>
+      <option value="">Choose one</option>
+      <option value="writer">Writer</option>
+      <option value="producer">Producer or buyer</option>
+      <option value="viewer">Film lover</option>
+      <option value="other">Something else</option>
+    </select></label>
+    <label class="tick"><input type="checkbox" name="consent" value="yes" required> I am 18 or older, and Orcupie Studios may email me about Open Story Market</label>
+    <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <input type="hidden" name="source" id="source">
+    <button>Join the list</button>
+  </form>
+  <p><small>We keep your email, your choice above and which link brought you. We use them only for Open Story Market and do not sell them. To be removed, reply to any email we send.</small></p>
+</section>
+<script>document.getElementById('source').value = new URLSearchParams(location.search).get('src') || '';</script>
 <footer><p>Orcupie Studios · Open Story Market</p></footer>
 </body></html>

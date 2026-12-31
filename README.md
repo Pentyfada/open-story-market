@@ -25,7 +25,7 @@ sharing, story updates, demand figures, reader applications, test reads and publ
 6. Create a Resend account, verify your domain, set `MAIL_FROM`, then `npx wrangler secret put RESEND_API_KEY`
 7. `npx wrangler secret put MFA_KEY` (a long random value; changing it locks admins out of their authenticator)
 8. `npm run deploy`
-9. In `site/public/index.html` set the app address, then run `npx wrangler deploy` inside `site/`
+9. Public site: put the D1 database ID in `site/wrangler.jsonc`, then run `npx wrangler deploy` inside `site/`. It has a waiting list (`site/worker.js`; add `?src=name` to ad links to see which ad brought people). When the app is online, point the `#join` buttons in `site/public/index.html` at it.
 
 Never set `DEV_SHOW_LINK` online. Never commit `.dev.vars`.
 
