@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About · Open Story Market</title>
+<meta name="description" content="About Orcupie Studios and Open Story Market, with common questions.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header>
+  <div><a href="/" style="text-decoration:none"><strong>Open Story Market</strong></a><br><span class="by">by Orcupie Studios</span></div>
+  <a href="#join">Join the list</a>
+</header>
+<nav aria-label="Pages"><a href="/writers">Writers</a><a href="/producers">Producers</a><a href="/watch">Watch and vote</a><a href="/event">Annual event</a><a href="/about" aria-current="page">About</a></nav>
+<section>
+  <h1>About us</h1>
+  <p>Orcupie Studios is a Nigerian company that believes every story deserves a platform. We built Open Story Market to help unmade stories find the people who can bring them to the screen.</p>
+</section>
+<section>
+  <h2>Common questions</h2>
+  <div class="card"><p><strong>Is it open yet?</strong></p><p>Not yet. Join the list and we will tell you when you can join.</p></div>
+  <div class="card"><p><strong>Is it free?</strong></p><p>Posting a story is free. Some extra help is paid, and only if you want it.</p></div>
+  <div class="card"><p><strong>Do you take investors or hold deal money?</strong></p><p>No. We connect writers with collaborators and buyers. We do not hold deal money.</p></div>
+  <div class="card"><p><strong>Do you negotiate for me?</strong></p><p>No. You and the other side agree your own terms. Get legal advice before you sign.</p></div>
+  <div class="card"><p><strong>Who can join?</strong></p><p>Anyone aged 18 or older.</p></div>
+</section>
+<section id="join">
+  <h2>Join the waiting list</h2>
+  <p>We are getting ready to open. Leave your email and we will tell you when you can join.</p>
+  <form method="post" action="/join">
+    <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+    <label>I am a<select name="role" required>
+      <option value="">Choose one</option>
+      <option value="writer">Writer</option>
+      <option value="producer">Producer or buyer</option>
+      <option value="viewer">Film lover</option>
+      <option value="other">Something else</option>
+    </select></label>
+    <label class="tick"><input type="checkbox" name="consent" value="yes" required> I am 18 or older, and Orcupie Studios may email me about Open Story Market</label>
+    <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <input type="hidden" name="source" id="source">
+    <button>Join the list</button>
+  </form>
+  <p><small>We keep your email, your choice above and which link brought you. We use them only for Open Story Market and do not sell them. To be removed, reply to any email we send.</small></p>
+</section>
+<script>document.getElementById('source').value = new URLSearchParams(location.search).get('src') || '';</script>
+<footer><p><a href="/">Home</a> · Orcupie Studios · Open Story Market</p></footer>
+</body></html>
