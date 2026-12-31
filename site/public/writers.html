@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For writers · Open Story Market</title>
+<meta name="description" content="Post your story and let producers find it. Free to post.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header>
+  <div><a href="/" style="text-decoration:none"><strong>Open Story Market</strong></a><br><span class="by">by Orcupie Studios</span></div>
+  <a href="#join">Join the list</a>
+</header>
+<nav aria-label="Pages"><a href="/writers" aria-current="page">Writers</a><a href="/producers">Producers</a><a href="/watch">Watch and vote</a><a href="/event">Annual event</a></nav>
+<section>
+  <h1>Your story, your words.</h1>
+  <p>Post what you have, from a simple idea to a finished screenplay, and let producers find it. Posting is free. We open soon.</p>
+  <a class="btn" href="#join">Get your story made</a>
+</section>
+<section>
+  <h2>How it works</h2>
+  <div class="card"><p><strong>1. Post.</strong> Add your title, logline and script.</p></div>
+  <div class="card"><p><strong>2. Be found.</strong> Producers search by genre and format. Viewers can follow and vote.</p></div>
+  <div class="card"><p><strong>3. Talk.</strong> A verified producer asks for access. You decide, and meet in a private deal room.</p></div>
+</section>
+<section>
+  <h2>Your work</h2>
+  <ul><li>Your script stays locked until you let someone in.</li><li>Buyers are checked before they can ask.</li><li>Access comes after a non-disclosure agreement. Scripts open view-only, with the reader’s name on each page.</li><li>You keep your rights unless you agree otherwise. No system can stop every copy, so share with care.</li></ul>
+</section>
+<section>
+  <h2>Free help</h2>
+  <p>Writing guides for your logline, synopsis, genre and layout, and a few free AI checks. The AI points out problems. It does not write for you.</p>
+</section>
+<section>
+  <h2>Paid help, only if you want it</h2>
+  <div class="card"><p><strong>Reader reports</strong></p><p>Quick notes $15 · Short work $30 · Full report $60. An honest opinion, not a promise of a deal.</p></div>
+  <div class="card"><p><strong>AI feedback</strong></p><p>$5 for 30 days. No automatic renewal.</p></div>
+  <div class="card"><p><strong>Writer gigs</strong></p><p>Have an idea but need a writer? Pay a $10 commitment fee to be matched, then pay in stages.</p></div>
+  <p><small>Planned opening prices. Paying never improves your ranking.</small></p>
+</section>
+<section id="join">
+  <h2>Join the waiting list</h2>
+  <p>We are getting ready to open. Leave your email and we will tell you when you can join.</p>
+  <form method="post" action="/join">
+    <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+    <label>I am a<select name="role" required>
+      <option value="">Choose one</option>
+      <option value="writer" selected>Writer</option>
+      <option value="producer">Producer or buyer</option>
+      <option value="viewer">Film lover</option>
+      <option value="other">Something else</option>
+    </select></label>
+    <label class="tick"><input type="checkbox" name="consent" value="yes" required> I am 18 or older, and Orcupie Studios may email me about Open Story Market</label>
+    <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <input type="hidden" name="source" id="source">
+    <button>Join the list</button>
+  </form>
+  <p><small>We keep your email, your choice above and which link brought you. We use them only for Open Story Market and do not sell them. To be removed, reply to any email we send.</small></p>
+</section>
+<script>document.getElementById('source').value = new URLSearchParams(location.search).get('src') || '';</script>
+<footer><p><a href="/">Home</a> · Orcupie Studios · Open Story Market</p></footer>
+</body></html>

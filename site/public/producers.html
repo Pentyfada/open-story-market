@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For producers and buyers · Open Story Market</title>
+<meta name="description" content="Find unmade stories and meet their writers.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header>
+  <div><a href="/" style="text-decoration:none"><strong>Open Story Market</strong></a><br><span class="by">by Orcupie Studios</span></div>
+  <a href="#join">Join the list</a>
+</header>
+<nav aria-label="Pages"><a href="/writers">Writers</a><a href="/producers" aria-current="page">Producers</a><a href="/watch">Watch and vote</a><a href="/event">Annual event</a></nav>
+<section>
+  <h1>Find the story before anyone else makes it.</h1>
+  <p>Search stories by genre and format, see what audiences back, and ask the writer for access. We open soon.</p>
+  <a class="btn" href="#join">Join the producers’ list</a>
+</section>
+<section>
+  <h2>How it works</h2>
+  <div class="card"><p><strong>1. Apply.</strong> Tell us about your work and pass an ID check. Our team reviews it.</p></div>
+  <div class="card"><p><strong>2. Discover.</strong> Browse loglines, teasers, follows and votes.</p></div>
+  <div class="card"><p><strong>3. Request access.</strong> When the writer accepts, sign the non-disclosure agreement and read.</p></div>
+  <div class="card"><p><strong>4. Meet.</strong> Chat, book a video meeting and track your next steps in a private deal room.</p></div>
+</section>
+<section>
+  <h2>What we do not do</h2>
+  <ul><li>We do not pitch or negotiate for either side.</li><li>We do not hold deal money.</li><li>We do not give legal advice. Get your own before you sign.</li></ul>
+</section>
+<section>
+  <h2>Cost</h2>
+  <p>Free to apply and to request access when we open. Annual event buyer passes are sold separately.</p>
+</section>
+<section id="join">
+  <h2>Join the waiting list</h2>
+  <p>We are getting ready to open. Leave your email and we will tell you when you can join.</p>
+  <form method="post" action="/join">
+    <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+    <label>I am a<select name="role" required>
+      <option value="">Choose one</option>
+      <option value="writer">Writer</option>
+      <option value="producer" selected>Producer or buyer</option>
+      <option value="viewer">Film lover</option>
+      <option value="other">Something else</option>
+    </select></label>
+    <label class="tick"><input type="checkbox" name="consent" value="yes" required> I am 18 or older, and Orcupie Studios may email me about Open Story Market</label>
+    <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <input type="hidden" name="source" id="source">
+    <button>Join the list</button>
+  </form>
+  <p><small>We keep your email, your choice above and which link brought you. We use them only for Open Story Market and do not sell them. To be removed, reply to any email we send.</small></p>
+</section>
+<script>document.getElementById('source').value = new URLSearchParams(location.search).get('src') || '';</script>
+<footer><p><a href="/">Home</a> · Orcupie Studios · Open Story Market</p></footer>
+</body></html>
