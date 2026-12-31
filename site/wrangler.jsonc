@@ -4,5 +4,5 @@
   "main": "worker.js",
   "assets": { "directory": "public" },
   // The same database as the app. Replace database_id with the one Cloudflare gives you.
-  "d1_databases": [{ "binding": "DB", "database_name": "osm", "database_id": "REPLACE_WITH_DATABASE_ID" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "osm", "database_id": "2aa07403-cffc-4469-85e0-5dcdfee34009" }]
 }
