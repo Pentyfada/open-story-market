@@ -8,6 +8,7 @@ header{padding-bottom:0}
 h1{font:700 30px/1.1 'Space Grotesk',Inter,sans-serif;margin:8px 0 12px}
 a{color:#172333}
 .brand{font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
+.top{display:flex;align-items:center;gap:10px}
 nav{display:flex;flex-wrap:wrap;gap:14px;align-items:center;white-space:nowrap;overflow-x:auto;min-height:44px;margin-top:4px}
 nav form{margin-left:auto}
 nav button.plain{padding:0}
@@ -44,13 +45,15 @@ export function layout(title, body, { user, turnstile, description } = {}) {
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Open Story Market</title>
+<link rel="icon" href="/icon.png">
 ${description ? html`<meta name="description" content="${description}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}"><meta property="og:site_name" content="Open Story Market">` : ''}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@700&display=swap">
 <style>${raw(CSS)}</style>
 ${turnstile ? raw('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>') : ''}
 </head><body>
 <header>
-  <div><a class="brand" href="/">Open Story Market</a><br><span class="by">by Orcupie Studios</span></div>
+  <div class="top"><a href="/" tabindex="-1" aria-hidden="true"><img src="/mark.png" alt="" width="64"></a>
+  <div><a class="brand" href="/">Open Story Market</a><br><span class="by">by Orcupie Studios</span></div></div>
   <nav><a href="/discover">Discover</a>
   <a href="/most-wanted">Most Wanted</a>
   ${user?.roles.some((r) => r === 'writer' || r === 'buyer') ? html`<a href="/deals">Deals</a>` : ''}
