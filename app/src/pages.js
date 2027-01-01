@@ -101,9 +101,10 @@ ${error ? html`<p class="card" role="alert">${error}</p>` : ''}
 </form>
 <p>New here? <a href="/signup">Create an account</a></p>`;
 
-export const checkEmailPage = (devLink) => html`
+export const checkEmailPage = (devLink, privateTest) => html`
 <h1>Check your email</h1>
 <p>If that address can sign in, a link is on its way. It works once, for 15 minutes.</p>
+${privateTest ? html`<p class="note">This is a private test. Only invited emails get a link.</p>` : ''}
 ${devLink ? html`<p class="card">Test mode: <a href="${devLink}">open your sign-in link</a></p>` : ''}`;
 
 export const confirmPage = (token) => html`

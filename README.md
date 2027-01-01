@@ -27,6 +27,10 @@ sharing, story updates, demand figures, reader applications, test reads and publ
 8. `npm run deploy`
 9. Public site: put the D1 database ID in `site/wrangler.jsonc`, then run `npx wrangler deploy` inside `site/`. It has a waiting list (`site/worker.js`; add `?src=name` to ad links to see which ad brought people). When the app is online, point the `#join` buttons in `site/public/index.html` at it.
 
+**Private test:** while `PRIVATE_TEST` is `"1"` in `wrangler.jsonc`, only emails in the `TESTERS` secret (comma separated) can sign up, sign in or open any page except sign-in and the legal pages. An empty list lets nobody in. Set it to `""` to open to the public.
+
+With Cloudflare Workers Builds: root directory `/app`, deploy command `npm run deploy` (it also updates the database).
+
 Never set `DEV_SHOW_LINK` online. Never commit `.dev.vars`.
 
 ## Making yourself admin

@@ -23,6 +23,12 @@ import { myStories } from './story-pages.js';
 const COOKIE = 'osm_session';
 const app = new Hono();
 
+// Private test: while PRIVATE_TEST is set, only the emails in TESTERS (a secret, separated by commas) can get in.
+// An empty list lets nobody in.
+const isTester = (env, email) => !env.PRIVATE_TEST
+  || String(env.TESTERS ?? '').toLowerCase().split(/[\s,;]+/).filter(Boolean).includes(email);
+const OPEN_IN_TEST = new Set(['/signin', '/signup', '/auth/verify', '/logout', '/terms', '/privacy', '/webhooks/didit', '/webhooks/flutterwave']);
+
 const isLocal = (url) => ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
 const render = (c, title, body, opts = {}, status = 200) =>
   c.html(pages.layout(title, body, { user: c.get('user'), ...opts }), status);
@@ -32,13 +38,16 @@ app.use('*', async (c, next) => {
   if (c.req.method === 'POST' && !['/webhooks/didit', '/webhooks/flutterwave'].includes(c.req.path) && c.req.header('origin') !== new URL(c.req.url).origin) {
     return c.text('Request refused', 403);
   }
-  c.set('user', await auth.userForSession(c.env.DB, getCookie(c, COOKIE)));
+  const user = await auth.userForSession(c.env.DB, getCookie(c, COOKIE));
+  c.set('user', user && isTester(c.env, user.email) ? user : null);
+  if (c.env.PRIVATE_TEST && !c.get('user') && !OPEN_IN_TEST.has(c.req.path)) return c.redirect('/signin');
   await next();
   if (c.res.status === 101) return; // chat connection: its headers cannot be changed
   // The video page sets its own, wider rule.
   if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy',
     "default-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' https://challenges.cloudflare.com; worker-src 'self'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self' https://verify.didit.me; frame-ancestors 'none'; base-uri 'none'");
   c.header('X-Content-Type-Options', 'nosniff');
+  if (c.env.PRIVATE_TEST) c.header('X-Robots-Tag', 'noindex');
   // Must not be 'no-referrer': browsers then send 'Origin: null' on our own forms, which the check above refuses.
   c.header('Referrer-Policy', 'same-origin');
   c.header('Cache-Control', 'no-store');
@@ -74,7 +83,7 @@ async function requestLink(c, kind) {
   // The reply is the same whether or not the address has an account.
   const known = await c.env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first();
   let devLink;
-  if (kind === 'signup' || known) {
+  if (isTester(c.env, email) && (kind === 'signup' || known)) {
     const token = await auth.createLoginToken(c.env.DB, email, role);
     if (token) {
       const link = `${new URL(c.req.url).origin}/auth/verify?token=${token}`;
@@ -88,7 +97,7 @@ async function requestLink(c, kind) {
       }
     }
   }
-  return render(c, 'Check your email', pages.checkEmailPage(devLink));
+  return render(c, 'Check your email', pages.checkEmailPage(devLink, Boolean(c.env.PRIVATE_TEST)));
 }
 app.post('/signup', (c) => requestLink(c, 'signup'));
 app.post('/signin', (c) => requestLink(c, 'signin'));
